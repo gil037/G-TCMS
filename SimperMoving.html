@@ -1,0 +1,819 @@
+<style>
+  /* Sub Menu 14 only: scoped styles, no global selector overrides. */
+  .sm14-page{display:flex;flex-direction:column;gap:16px;}
+  .sm14-overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:12px;}
+  .sm14-stat{padding:16px;border:1px solid #e2e8f0;border-radius:15px;background:#fff;box-shadow:0 5px 18px rgba(20,46,77,.045);min-width:0;}
+  .sm14-stat-label{display:block;color:#64748b;font-size:12px;font-weight:600;margin-bottom:7px;}
+  .sm14-stat-value{display:block;color:#142e4d;font-size:25px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;}
+  .sm14-stat-note{display:block;color:#94a3b8;font-size:11px;margin-top:6px;}
+  .sm14-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 16px;}
+  .sm14-field{min-width:0;display:flex;flex-direction:column;gap:6px;}
+  .sm14-field-full{grid-column:1/-1;}
+  .sm14-field label{font-size:12px;font-weight:700;color:#334155;}
+  .sm14-field input,.sm14-field select,.sm14-field textarea{width:100%;min-width:0;}
+  .sm14-readonly{background:#f8fafc!important;color:#475569!important;}
+  .sm14-helper{font-size:11px;color:#64748b;line-height:1.5;}
+  .sm14-selection{border:1px solid #dbe3ed;border-radius:11px;padding:10px;background:#fbfdff;}
+  .sm14-selection summary{cursor:pointer;font-weight:700;font-size:12px;color:#142e4d;list-style:none;display:flex;justify-content:space-between;gap:12px;}
+  .sm14-selection summary::-webkit-details-marker{display:none;}
+  .sm14-selection summary:after{content:'＋';font-size:15px;color:#2563a6;}
+  .sm14-selection[open] summary:after{content:'−';}
+  .sm14-choice-search{margin:10px 0 8px;}
+  .sm14-choice-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:235px;overflow:auto;padding:2px 3px 4px;}
+  .sm14-choice{display:flex;align-items:flex-start;gap:7px;font-size:11px;line-height:1.35;padding:6px 7px;border-radius:8px;background:#fff;border:1px solid #edf1f5;cursor:pointer;}
+  .sm14-choice input{width:auto;min-width:auto;margin:1px 0 0;accent-color:#2563a6;}
+  .sm14-selected-count{font-size:11px;color:#64748b;margin-top:8px;}
+  .sm14-selected-employee{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:11px;margin-top:8px;color:#1e3a8a;font-size:12px;}
+  .sm14-suggestions{border:1px solid #dbe3ed;border-radius:11px;background:#fff;box-shadow:0 12px 26px rgba(20,46,77,.12);max-height:245px;overflow:auto;margin-top:5px;z-index:15;position:relative;}
+  .sm14-suggestion{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #f1f5f9;background:#fff;padding:10px 12px;cursor:pointer;color:#142e4d;}
+  .sm14-suggestion:hover{background:#f1f7fd;}
+  .sm14-suggestion strong{display:block;font-size:12px;}
+  .sm14-suggestion small{display:block;font-size:11px;color:#64748b;margin-top:3px;}
+  .sm14-suggestion-empty{padding:12px;color:#64748b;font-size:12px;}
+  .sm14-moving-fields{border:1px dashed #b9cbe0;background:#f8fbff;border-radius:13px;padding:13px;grid-column:1/-1;}
+  .sm14-moving-fields h3{font-size:13px;color:#142e4d;margin:0 0 11px;}
+  .sm14-moving-fields .sm14-form-grid{gap:12px;}
+  .sm14-final-preview{border:1px solid #dbeafe;background:#f3f8ff;border-radius:10px;padding:10px 12px;min-height:40px;color:#1e40af;font-size:12px;font-weight:600;line-height:1.5;}
+  .sm14-certificate-status{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;background:#f1f5f9;color:#475569;}
+  .sm14-certificate-status.owned{background:#eaf8f0;color:#166534;}
+  .sm14-form-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid #e2e8f0;}
+  .sm14-toolbar{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+  .sm14-toolbar .sm14-field{flex:1 1 165px;}
+  .sm14-tabs{display:flex;gap:7px;flex-wrap:wrap;}
+  .sm14-tab{border:1px solid #dbe3ed;background:#fff;border-radius:9px;padding:8px 12px;color:#475569;font-size:12px;font-weight:700;cursor:pointer;}
+  .sm14-tab.active{background:#142e4d;color:#fff;border-color:#142e4d;}
+  .sm14-table-wrap{width:100%;overflow:auto;border:1px solid #e2e8f0;border-radius:12px;}
+  .sm14-table{width:100%;border-collapse:separate;border-spacing:0;min-width:1060px;font-size:11px;}
+  .sm14-table th,.sm14-table td{text-align:center;vertical-align:middle;}
+  .sm14-table th{background:#f5f8fc;color:#475569;font-weight:800;padding:11px 10px;border-bottom:1px solid #e2e8f0;white-space:nowrap;}
+  .sm14-table td{padding:12px 10px;border-bottom:1px solid #eef2f7;color:#334155;line-height:1.45;}
+  .sm14-table tr:last-child td{border-bottom:0;}
+  .sm14-clickable-row{cursor:pointer;transition:background .16s ease,box-shadow .16s ease;}
+  .sm14-clickable-row:hover{background:#f5f9ff;}
+  .sm14-clickable-row:focus-visible{outline:2px solid #2563a6;outline-offset:-2px;}
+  .sm14-subtext{display:block;color:#94a3b8;font-size:10px;margin-top:4px;line-height:1.35;}
+  .sm14-mobile-card-clickable{cursor:pointer;transition:transform .15s ease,box-shadow .15s ease;}
+  .sm14-mobile-card-clickable:active{transform:scale(.99);}
+  .modal.sm14-edit-modal{width:min(980px,100%);}
+  .sm14-modal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 16px;}
+  .sm14-modal-grid .sm14-field-full,.sm14-modal-grid .sm14-moving-fields{grid-column:1/-1;}
+  .sm14-modal-actions{display:flex;justify-content:space-between;align-items:center;gap:9px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid #e2e8f0;}
+  .sm14-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 16px;}
+  .sm14-detail-item{padding:10px 11px;border:1px solid #edf1f5;border-radius:10px;min-width:0;background:#fff;}
+  .sm14-detail-item label{display:block;color:#94a3b8;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.35px;margin-bottom:5px;}
+  .sm14-detail-item div{font-size:12px;color:#334155;line-height:1.5;overflow-wrap:anywhere;}
+  .sm14-table .sm14-primary-cell{font-weight:700;color:#142e4d;}
+  .sm14-subtext{display:block;color:#94a3b8;font-size:10px;margin-top:3px;}
+  .sm14-pill{display:inline-flex;align-items:center;padding:4px 7px;border-radius:999px;font-size:10px;font-weight:800;white-space:nowrap;background:#f1f5f9;color:#475569;}
+  .sm14-pill.close{background:#eaf8f0;color:#166534;}.sm14-pill.continue{background:#eaf2ff;color:#1d4ed8;}.sm14-pill.hold{background:#fff7e6;color:#a16207;}.sm14-pill.cancel{background:#fff0f0;color:#b91c1c;}
+  .sm14-actions{display:flex;gap:5px;flex-wrap:wrap;}
+  .sm14-mobile-list{display:none;}
+  .sm14-mobile-card{border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:12px;margin-bottom:9px;display:flex;flex-direction:column;gap:7px;}
+  .sm14-mobile-card strong{font-size:13px;color:#142e4d;}
+  .sm14-mobile-meta{font-size:11px;color:#64748b;line-height:1.5;}
+  .sm14-mobile-tags{display:flex;gap:6px;flex-wrap:wrap;}
+  .sm14-empty{padding:28px 16px;text-align:center;color:#64748b;font-size:12px;}
+  .sm14-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:13px;font-size:11px;color:#64748b;}
+  .sm14-pager-actions{display:flex;gap:6px;}
+  .sm14-hidden{display:none!important;}
+  .sm14-duplicate-list{margin:10px 0 0;padding-left:19px;color:#92400e;font-size:12px;line-height:1.6;}
+  .sm14-warning-box{display:flex;gap:10px;padding:12px;border:1px solid #f5d58a;background:#fffbeb;border-radius:11px;color:#854d0e;font-size:12px;line-height:1.5;}
+  @media(max-width:767px){
+    .sm14-form-grid,.sm14-modal-grid,.sm14-detail-grid{grid-template-columns:1fr;}
+    .sm14-field-full,.sm14-moving-fields,.sm14-modal-grid .sm14-field-full,.sm14-modal-grid .sm14-moving-fields{grid-column:1;}
+    .sm14-choice-list{grid-template-columns:1fr;}
+    .sm14-table-wrap{display:none;}
+    .sm14-mobile-list{display:block;}
+    .sm14-stat{padding:12px;}
+    .sm14-stat-value{font-size:22px;}
+    .sm14-form-actions .btn{flex:1 1 130px;}
+  }
+</style>
+<script>
+/* G-TCMS Sub Menu 14. This module is intentionally namespaced and isolated. */
+Object.assign(PAGE_TITLES, {
+  v2_simper_moving: ['Pendaftaran SIMPER Moving & Instruktur', 'Pendaftaran SIMPER Moving dan Instruktur dengan pengelolaan data, evaluasi, sertifikat, dan riwayat pengajuan.']
+});
+appState.sm14 = {
+  tab: 'active', search: '', type: '', status: '', year: '', page: 1,
+  archivePage: 1, editingRecord: null, selectedEmployee: null, employeeOptions: [],
+  modalEmployeeOptions: [], modalPendingDuplicate: null, modalSearchTimer: null,
+  pendingDuplicate: null, bootstrap: null, rows: [], archiveRows: [], overview: null, busy: false
+};
+let sm14SearchTimer = null;
+
+function sm14El(id) { return document.getElementById(id); }
+function sm14Text(value) { return esc(value === null || value === undefined || value === '' ? '—' : value); }
+function sm14SelectOptions(items, selected, placeholder) {
+  const html = (items || []).map(item => {
+    const value = typeof item === 'object' ? item.value : item;
+    const label = typeof item === 'object' ? item.label : item;
+    return `<option value="${esc(value)}" ${String(value) === String(selected ?? '') ? 'selected' : ''}>${esc(label)}</option>`;
+  }).join('');
+  return `${placeholder ? `<option value="">${esc(placeholder)}</option>` : ''}${html}`;
+}
+function sm14Field(label, id, value, type='text', attrs='') {
+  return `<div class="sm14-field"><label for="${id}">${label}</label><input id="${id}" class="field-control" type="${type}" value="${esc(value || '')}" ${attrs}></div>`;
+}
+function sm14Badge(status) {
+  const key = String(status || '').toLowerCase();
+  const cls = key === 'close' ? 'close' : key === 'continue' ? 'continue' : key === 'hold' ? 'hold' : key === 'cancel' ? 'cancel' : '';
+  return `<span class="sm14-pill ${cls}">${sm14Text(status)}</span>`;
+}
+function sm14MultiHtml(id, label, options, selected, allowNone) {
+  const chosen = Array.isArray(selected) && selected.length ? selected : (allowNone ? ['-'] : []);
+  const list = (allowNone ? ['-'].concat(options || []) : (options || [])).map((item, i) => {
+    const checked = chosen.indexOf(item) >= 0 ? 'checked' : '';
+    const caption = item === '-' ? '— Tidak ada —' : item;
+    return `<label class="sm14-choice" data-sm14-option><input type="checkbox" data-sm14-check="${id}" value="${esc(item)}" ${checked}><span>${esc(caption)}</span></label>`;
+  }).join('');
+  return `<div class="sm14-field sm14-field-full"><label>${label} <span style="color:#dc5252">*</span></label><details class="sm14-selection" id="${id}Details"><summary><span id="${id}Summary">${chosen.length} pilihan dipilih</span><span class="sm14-helper">Klik untuk memilih beberapa item</span></summary><input class="field-control sm14-choice-search" type="search" id="${id}Search" placeholder="Cari pilihan Versatility..." autocomplete="off"><div class="sm14-choice-list" id="${id}List">${list}</div><div class="sm14-selected-count">Pilih lebih dari satu item. Untuk Versatility Saat Ini, pilih “— Tidak ada —” jika belum memiliki unit.</div></details></div>`;
+}
+function sm14ReadMulti(id) {
+  return Array.from(document.querySelectorAll(`[data-sm14-check="${id}"]:checked`)).map(el => el.value);
+}
+function sm14RefreshMulti(id) {
+  const selected = sm14ReadMulti(id);
+  const el = sm14El(id + 'Summary');
+  if (el) el.textContent = selected.length + ' pilihan dipilih';
+}
+function sm14FinalPreview() {
+  const current = sm14ReadMulti('currentVersatility').filter(x => x !== '-');
+  const requested = sm14ReadMulti('versatility');
+  const combined = Array.from(new Set(current.concat(requested)));
+  const el = sm14El('sm14FinalVersatility');
+  if (el) el.textContent = combined.length ? combined.join(' | ') : 'Final Versatility akan terbentuk otomatis.';
+}
+function sm14StatusForUi(remarks) {
+  if (remarks === 'Complate' || remarks === "Re'assesment") return 'Close';
+  if (remarks === 'Hold') return 'Hold';
+  if (remarks === 'Cancel') return 'Cancel';
+  return 'Continue';
+}
+function sm14UpdateStatusUi() {
+  const remarks = sm14El('sm14Remarks')?.value || 'Waiting Tes Teori';
+  const status = sm14El('sm14Status');
+  if (status) status.value = sm14StatusForUi(remarks);
+}
+function sm14IsAutoRemarkUi(value) {
+  return ['Waiting Tes Teori', 'Tes Teori', 'Tes Praktek Internal', 'Tes Praktek GAM'].indexOf(value) >= 0;
+}
+function sm14UpdateAutoRemarkUi() {
+  const remarks = sm14El('sm14Remarks');
+  if (!remarks || !sm14IsAutoRemarkUi(remarks.value)) { sm14UpdateStatusUi(); return; }
+  const type = sm14El('sm14TypeSimper')?.value || '';
+  const theory = sm14El('sm14TheoryDate')?.value || '';
+  const gpe = type === 'Moving' ? (sm14El('sm14GpeDate')?.value || '') : '';
+  const gam = sm14El('sm14GamDate')?.value || '';
+  if (gam) remarks.value = 'Tes Praktek GAM';
+  else if (type === 'Moving' && gpe) remarks.value = 'Tes Praktek Internal';
+  else if (theory) remarks.value = 'Tes Teori';
+  else remarks.value = 'Waiting Tes Teori';
+  sm14UpdateStatusUi();
+}
+function sm14ToggleMovingFields() {
+  const isMoving = sm14El('sm14TypeSimper')?.value === 'Moving';
+  sm14El('sm14MovingFields')?.classList.toggle('sm14-hidden', !isMoving);
+  sm14El('sm14SectionWrap')?.classList.toggle('sm14-hidden', !isMoving);
+  const search = sm14El('sm14EmployeeSearch');
+  if (search) search.disabled = !sm14El('sm14TypeSimper')?.value;
+  const typeMoving = sm14El('sm14TypeMoving');
+  const pic = sm14El('sm14Pic');
+  if (typeMoving) typeMoving.required = isMoving;
+  if (pic) pic.required = isMoving;
+  if (!isMoving) {
+    ['sm14Section', 'sm14TypeMoving', 'sm14Pic', 'sm14GpeDate', 'sm14GpeScore'].forEach(id => {
+      const el = sm14El(id); if (el) el.value = '';
+    });
+  }
+  sm14UpdateAutoRemarkUi();
+}
+function sm14RenderForm(record) {
+  const b = appState.sm14.bootstrap;
+  const r = record || {};
+  const isEdit = !!r['ID Pendaftar'];
+  const type = r['Type Simper'] || '';
+  const employeeSearchValue = isEdit ? `${r.Nama || ''} · ${r.NIK || ''}` : '';
+  const currentVersatility = Array.isArray(r['Versatility Saat Ini']) ? r['Versatility Saat Ini'] : ['-'];
+  const requestedVersatility = Array.isArray(r.Versatility) ? r.Versatility : [];
+  const movingClass = type === 'Moving' ? '' : 'sm14-hidden';
+  const certStatus = r.Sertifikat || 'Belum Memiliki';
+  const formHtml = `
+  <div class="card section-card"><div class="section-head"><div><h2>${isEdit ? 'Edit Pendaftaran SIMPER' : 'Form Pendaftaran SIMPER'}</h2><p>${isEdit ? `ID Pendaftar: <strong>${esc(r['ID Pendaftar'])}</strong>. Seluruh field input dapat diperbarui tanpa batasan Status.` : 'Pilih Type Simper terlebih dahulu, kemudian cari karyawan berdasarkan NIK atau Nama. Setiap pengajuan baru menghasilkan ID Pendaftar baru.'}</p></div>${isEdit ? '<span class="sm14-pill continue">Mode Edit</span>' : '<span class="pill">Data Baru</span>'}</div>
+  <div class="section-body"><form id="sm14Form" autocomplete="off"><input type="hidden" id="sm14RecordId" value="${esc(r['ID Pendaftar'] || '')}">
+  <div class="sm14-form-grid">
+    <div class="sm14-field"><label for="sm14TypeSimper">Type Simper <span style="color:#dc5252">*</span></label><select id="sm14TypeSimper" class="field-select" required>${sm14SelectOptions(b.types, type, 'Pilih Type Simper')}</select></div>
+    <div class="sm14-field"><label for="sm14Year">Tahun <span style="color:#dc5252">*</span></label><select id="sm14Year" class="field-select" required>${sm14SelectOptions(Array.from(new Set((b.years || []).concat(r.Tahun ? [Number(r.Tahun)] : []))).sort((a,b)=>a-b), r.Tahun || b.currentYear, 'Pilih Tahun')}</select></div>
+    <div class="sm14-field sm14-field-full"><label for="sm14EmployeeSearch">Cari Karyawan berdasarkan NIK atau Nama <span style="color:#dc5252">*</span></label><input id="sm14EmployeeSearch" class="field-control" type="search" placeholder="Pilih Type Simper, lalu ketik NIK atau nama karyawan..." value="${esc(employeeSearchValue)}" ${type ? '' : 'disabled'}><div id="sm14Suggestions" class="sm14-suggestions sm14-hidden"></div><div id="sm14SelectedEmployee" class="sm14-selected-employee ${isEdit ? '' : 'sm14-hidden'}"><span>${isEdit ? `<strong>${esc(r.Nama || '')}</strong><br>${esc(r.NIK || '')} · ${esc(r.Departemen || '')}` : ''}</span><button type="button" class="btn btn-ghost btn-small" data-sm14-action="clear-employee">Ganti Karyawan</button></div><input type="hidden" id="sm14Nik" value="${esc(r.NIK || '')}"><small class="sm14-helper">Instruktur hanya menampilkan Departemen Training Center. Moving hanya menampilkan Departemen Plant dan Plant-JO. Validasi juga dilakukan saat penyimpanan.</small></div>
+    ${sm14Field('Nama','sm14Name',r.Nama || '', 'text','readonly')}
+    ${sm14Field('Position','sm14Position',r.Position || '', 'text','')}
+    <div class="sm14-field"><label for="sm14Jobsite">Jobsite <span style="color:#dc5252">*</span></label><select id="sm14Jobsite" class="field-select" required>${sm14SelectOptions(b.jobsites, r.Jobsite || '', 'Pilih Jobsite')}</select><small class="sm14-helper">Pilihan mengikuti konfigurasi JOBSITES.</small></div>
+    <div class="sm14-field"><label for="sm14Department">Departemen</label><input id="sm14Department" class="field-control sm14-readonly" readonly value="${esc(r.Departemen || '')}"></div>
+    <div id="sm14SectionWrap" class="sm14-field ${movingClass}"><label for="sm14Section">Section (Khusus Moving)</label><input id="sm14Section" class="field-control" value="${esc(r.Section || '')}" placeholder="Terisi dari master data jika tersedia"></div>
+    ${sm14MultiHtml('versatility','Versatility',b.versatility,requestedVersatility,false)}
+    ${sm14MultiHtml('currentVersatility','Versatility Saat Ini',b.versatility,currentVersatility,true)}
+    <div class="sm14-field sm14-field-full"><label>Final Versatility (otomatis)</label><div class="sm14-final-preview" id="sm14FinalVersatility">${esc((Array.isArray(r['Final Versatility']) ? r['Final Versatility'] : []).join(' | ') || 'Final Versatility akan terbentuk otomatis.')}</div></div>
+    <div class="sm14-field"><label for="sm14TheoryDate">Tanggal Teori</label><input id="sm14TheoryDate" class="field-control" type="date" value="${esc(r['Tanggal Teori'] || '')}"></div>
+    <div class="sm14-field"><label for="sm14TheoryScore">Avr. Nilai Teori (0–100)</label><input id="sm14TheoryScore" class="field-control" type="text" inputmode="decimal" maxlength="6" value="${esc(String(r['Avr. Nilai Teori'] || '').replace('.', ','))}" placeholder="Contoh: 85,50"><small class="sm14-helper">Maksimal dua angka desimal.</small></div>
+    <div id="sm14MovingFields" class="sm14-moving-fields ${movingClass}"><h3>Field Khusus SIMPER Moving</h3><div class="sm14-form-grid">
+      <div class="sm14-field"><label for="sm14TypeMoving">Type Moving <span style="color:#dc5252">*</span></label><select id="sm14TypeMoving" class="field-select"><option value="">Pilih Type Moving</option>${sm14SelectOptions(b.movingTypes, r['Type Moving'] || '')}</select></div>
+      <div class="sm14-field"><label for="sm14Pic">PIC <span style="color:#dc5252">*</span></label><select id="sm14Pic" class="field-select"><option value="">Pilih PIC</option>${sm14SelectOptions(b.pics, r.PIC || '')}</select></div>
+      <div class="sm14-field"><label for="sm14GpeDate">Tanggal Tes Praktek GPE</label><input id="sm14GpeDate" class="field-control" type="date" value="${esc(r['Tanggal Tes Praktek GPE'] || '')}"></div>
+      <div class="sm14-field"><label for="sm14GpeScore">Avr. Nilai Praktek GPE (0–100)</label><input id="sm14GpeScore" class="field-control" type="text" inputmode="decimal" maxlength="6" value="${esc(String(r['Avr. Nilai Praktek GPE'] || '').replace('.', ','))}" placeholder="Contoh: 85,50"></div>
+    </div></div>
+    <div class="sm14-field"><label for="sm14GamDate">Tanggal Praktek GAM</label><input id="sm14GamDate" class="field-control" type="date" value="${esc(r['Tanggal Praktek GAM'] || '')}"></div>
+    <div class="sm14-field"><label for="sm14GamScore">Avr. Nilai Praktek GAM (0–100)</label><input id="sm14GamScore" class="field-control" type="text" inputmode="decimal" maxlength="6" value="${esc(String(r['Avr. Nilai Praktek GAM'] || '').replace('.', ','))}" placeholder="Contoh: 85,50"></div>
+    <div class="sm14-field"><label>Keterangan Sertifikat</label><div><span class="sm14-certificate-status ${certStatus === 'Sudah Memiliki' ? 'owned' : ''}" id="sm14CertificateStatus">${esc(certStatus)}</span><small class="sm14-helper" style="display:block;margin-top:5px">Opsional. Sertifikat dapat diunggah sekarang atau menyusul. Preview direncanakan pada Sub Menu 15.</small></div></div>
+    <div class="sm14-field"><label for="sm14CertificateFile">Upload Sertifikat (PDF/JPG/JPEG/PNG)</label><input id="sm14CertificateFile" class="field-control" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"><small class="sm14-helper">Maksimal 8 MB. Penggantian file menyimpan sertifikat lama sebagai riwayat.</small>${r['Certificate File Name'] ? `<small class="sm14-helper">File aktif: ${esc(r['Certificate File Name'])}</small>` : ''}</div>
+    <div class="sm14-field"><label for="sm14Remarks">Remarks</label><select id="sm14Remarks" class="field-select">${sm14SelectOptions(b.remarks, r.Remarks || 'Waiting Tes Teori')}</select></div>
+    <div class="sm14-field"><label for="sm14Status">Status (otomatis)</label><input id="sm14Status" class="field-control sm14-readonly" readonly value="${esc(r.Status || sm14StatusForUi(r.Remarks || 'Waiting Tes Teori'))}"><small class="sm14-helper">Status tidak dapat diubah manual; mengikuti Remarks.</small></div>
+  </div>
+  <div class="sm14-form-actions"><button type="button" class="btn btn-outline" data-sm14-action="reset-form">${isEdit ? 'Batal Edit' : 'Reset Form'}</button><button type="submit" class="btn btn-primary" id="sm14Submit"><i data-lucide="save"></i> ${isEdit ? 'Simpan Perubahan' : 'Simpan Pendaftaran'}</button></div>
+  </form></div></div>`;
+  return formHtml;
+}
+function sm14RenderOverview(overview) {
+  const cards = [
+    ['Total Pendaftar', overview.total, 'Semua pengajuan aktif'],
+    ['Moving', overview.moving, 'Khusus Moving'],
+    ['Instruktur', overview.instruktur, 'Khusus Instruktur'],
+    ['Continue', overview.continue, 'Dalam proses'],
+    ['Close', overview.close, 'Selesai / Re-assessment'],
+    ['Hold', overview.hold, 'Ditahan'],
+    ['Cancel', overview.cancel, 'Dibatalkan'],
+    ['Sertifikat', overview.certificate, 'Sudah memiliki file']
+  ];
+  return `<div class="sm14-overview-grid">${cards.map(c => `<div class="sm14-stat"><span class="sm14-stat-label">${c[0]}</span><strong class="sm14-stat-value">${fmtNumber(c[1])}</strong><span class="sm14-stat-note">${c[2]}</span></div>`).join('')}</div>`;
+}
+function sm14RenderTable(rows, archiveMode) {
+  if (!rows.length) return '<div class="sm14-empty">Tidak ada data pendaftaran yang ditemukan.</div>';
+  const action = archiveMode ? 'open-archived' : 'open-record';
+  const tableRows = rows.map(r => `<tr class="sm14-clickable-row" data-sm14-action="${action}" data-id="${esc(r['ID Pendaftar'])}" tabindex="0" role="button" aria-label="Buka detail ${esc(r['ID Pendaftar'])}">
+    <td><span class="sm14-primary-cell">${sm14Text(r['ID Pendaftar'])}</span><span class="sm14-subtext">Tahun ${sm14Text(r.Tahun)}</span></td>
+    <td><strong>${sm14Text(r.Nama)}</strong><span class="sm14-subtext">${sm14Text(r.NIK)} · ${sm14Text(r.Position)}</span></td>
+    <td>${sm14Badge(r['Type Simper'])}${r['Type Moving'] ? `<span class="sm14-subtext">${esc(r['Type Moving'])}</span>` : ''}</td>
+    <td>${sm14Text(r.Departemen)}<span class="sm14-subtext">${sm14Text(r.Jobsite)}</span></td>
+    <td>${sm14Text(Array.isArray(r.Versatility) ? r.Versatility.join(' | ') : r.Versatility)}</td>
+    <td>${sm14Text(r.Remarks)}</td><td>${sm14Badge(r.Status)}</td>
+    <td><span class="sm14-pill ${r.Sertifikat === 'Sudah Memiliki' ? 'close' : ''}">${sm14Text(r.Sertifikat || 'Belum Memiliki')}</span></td>
+    ${archiveMode ? `<td>${sm14Text(r['Archived At'])}</td>` : ''}</tr>`).join('');
+  const cards = rows.map(r => `<div class="sm14-mobile-card sm14-mobile-card-clickable" data-sm14-action="${action}" data-id="${esc(r['ID Pendaftar'])}" tabindex="0" role="button" aria-label="Buka detail ${esc(r['ID Pendaftar'])}"><strong>${sm14Text(r.Nama)} · ${sm14Text(r['ID Pendaftar'])}</strong><div class="sm14-mobile-meta">${sm14Text(r.NIK)} · ${sm14Text(r.Position)}<br>${sm14Text(r.Departemen)} · ${sm14Text(r.Jobsite)}<br>Tahun ${sm14Text(r.Tahun)}<br>Versatility: ${sm14Text(Array.isArray(r.Versatility) ? r.Versatility.join(' | ') : r.Versatility)}<br>Remarks: ${sm14Text(r.Remarks)}</div><div class="sm14-mobile-tags">${sm14Badge(r['Type Simper'])}${sm14Badge(r.Status)}<span class="sm14-pill">${sm14Text(r.Sertifikat || 'Belum Memiliki')}</span></div>${archiveMode ? '<small class="sm14-helper">Ketuk untuk melihat detail dan memulihkan data.</small>' : '<small class="sm14-helper">Ketuk data untuk melihat detail, mengedit, atau mengarsipkan.</small>'}</div>`).join('');
+  return `<div class="sm14-table-wrap"><table class="sm14-table"><thead><tr><th>ID Pendaftar / Tahun</th><th>Karyawan</th><th>Type Simper</th><th>Departemen / Jobsite</th><th>Versatility Diajukan</th><th>Remarks</th><th>Status</th><th>Sertifikat</th>${archiveMode ? '<th>Waktu Arsip</th>' : ''}</tr></thead><tbody>${tableRows}</tbody></table></div><div class="sm14-mobile-list">${cards}</div>`;
+}
+function sm14RenderPager(result, archiveMode) {
+  const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
+  if (pages <= 1) return `<div class="sm14-pagination"><span>${fmtNumber(result.total)} data</span></div>`;
+  const page = result.page;
+  const action = archiveMode ? 'archive-page' : 'page';
+  return `<div class="sm14-pagination"><span>Halaman ${page} dari ${pages} · ${fmtNumber(result.total)} data</span><div class="sm14-pager-actions"><button class="btn btn-outline btn-small" data-sm14-action="${action}" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>Sebelumnya</button><button class="btn btn-outline btn-small" data-sm14-action="${action}" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>Berikutnya</button></div></div>`;
+}
+async function renderSimperMovingRegistration() {
+  const s = appState.sm14;
+  if (!s.bootstrap) s.bootstrap = await apiCall('getSimperMovingBootstrap');
+  const activeResult = await apiCall('listSimperMovingRegistrations', { search: s.tab === 'active' ? s.search : '', type: s.tab === 'active' ? s.type : '', status: s.tab === 'active' ? s.status : '', year: s.tab === 'active' ? s.year : '', page: s.tab === 'active' ? s.page : 1, pageSize: 25 });
+  s.overview = activeResult.overview;
+  let listResult = activeResult;
+  if (s.tab === 'archive') {
+    listResult = await apiCall('listSimperMovingArchive', { search: s.search, type: s.type, page: s.archivePage, pageSize: 25 });
+    s.archiveRows = listResult.rows || [];
+  } else s.rows = listResult.rows || [];
+  const form = s.tab === 'active' ? sm14RenderForm(null) : '';
+  const filterArea = `<div class="sm14-toolbar">
+    <div class="sm14-field"><label for="sm14Search">Cari Data</label><input id="sm14Search" class="field-control" type="search" value="${esc(s.search)}" placeholder="ID Pendaftar, NIK, Nama, Versatility..."></div>
+    <div class="sm14-field"><label for="sm14TypeFilter">Type Simper</label><select id="sm14TypeFilter" class="field-select">${sm14SelectOptions(s.bootstrap.types, s.type, 'Semua Type')}</select></div>
+    ${s.tab === 'active' ? `<div class="sm14-field"><label for="sm14StatusFilter">Status</label><select id="sm14StatusFilter" class="field-select">${sm14SelectOptions(s.bootstrap.statuses, s.status, 'Semua Status')}</select></div><div class="sm14-field"><label for="sm14YearFilter">Tahun</label><select id="sm14YearFilter" class="field-select">${sm14SelectOptions(s.bootstrap.years, s.year, 'Semua Tahun')}</select></div>` : ''}
+    <button class="btn btn-outline btn-small" type="button" data-sm14-action="reset-filters">Reset Filter</button>
+  </div>`;
+  const title = s.tab === 'archive' ? 'Arsip Pendaftaran' : 'Daftar Pendaftaran';
+  const body = `<div class="sm14-page">
+    ${form}
+    ${sm14RenderOverview(s.overview)}
+    <div class="card section-card"><div class="section-head"><div><h2>${title}</h2><p>${s.tab === 'archive' ? 'Data yang diarsipkan dapat dipulihkan tanpa menghilangkan riwayat.' : 'Setiap pengajuan baru disimpan sebagai record tersendiri. Data Moving dan Instruktur berada dalam satu sheet database.'}</p></div><div class="sm14-tabs"><button type="button" class="sm14-tab ${s.tab === 'active' ? 'active' : ''}" data-sm14-action="tab-active">Data Aktif</button><button type="button" class="sm14-tab ${s.tab === 'archive' ? 'active' : ''}" data-sm14-action="tab-archive">Arsip</button></div></div>
+    <div class="section-body">${filterArea}${sm14RenderTable(listResult.rows || [], s.tab === 'archive')}${sm14RenderPager(listResult, s.tab === 'archive')}</div></div>
+  </div>`;
+  sm14El('pageContent').innerHTML = v2PageToolbar('Pendaftaran SIMPER Moving & Instruktur', PAGE_TITLES.v2_simper_moving[1]) + body;
+  if (s.tab === 'active') sm14BindForm(null);
+  sm14BindFilters();
+  refreshIcons();
+}
+function sm14BindFilters() {
+  const s = appState.sm14;
+  const search = sm14El('sm14Search');
+  search?.addEventListener('input', () => {
+    clearTimeout(sm14SearchTimer);
+    sm14SearchTimer = setTimeout(async () => {
+      s.search = search.value; s.page = 1; s.archivePage = 1;
+      const caret = search.selectionStart;
+      await renderSimperMovingRegistration();
+      const next = sm14El('sm14Search');
+      if (next) { next.focus(); try { next.setSelectionRange(caret, caret); } catch (ignored) {} }
+    }, 280);
+  });
+  sm14El('sm14TypeFilter')?.addEventListener('change', async e => { s.type = e.target.value; s.page = 1; s.archivePage = 1; await renderSimperMovingRegistration(); });
+  sm14El('sm14StatusFilter')?.addEventListener('change', async e => { s.status = e.target.value; s.page = 1; await renderSimperMovingRegistration(); });
+  sm14El('sm14YearFilter')?.addEventListener('change', async e => { s.year = e.target.value; s.page = 1; await renderSimperMovingRegistration(); });
+}
+function sm14FillEmployee(employee) {
+  const s = appState.sm14;
+  s.selectedEmployee = employee;
+  const set = (id, value) => { const el = sm14El(id); if (el) el.value = value || ''; };
+  set('sm14Nik', employee.nik); set('sm14Name', employee.name); set('sm14Position', employee.position);
+  set('sm14Department', employee.department); set('sm14Section', employee.section);
+  const jobsite = sm14El('sm14Jobsite');
+  if (jobsite) jobsite.value = (appState.sm14.bootstrap.jobsites || []).indexOf(String(employee.jobsite || '').trim()) >= 0 ? String(employee.jobsite).trim() : '';
+  const section = sm14El('sm14Section'); if (section) section.readOnly = false;
+  const name = sm14El('sm14Name'); if (name) name.readOnly = true;
+  const position = sm14El('sm14Position'); if (position) position.readOnly = false;
+  const selected = sm14El('sm14SelectedEmployee');
+  if (selected) {
+    selected.innerHTML = `<span><strong>${esc(employee.name)}</strong><br>${esc(employee.nik)} · ${esc(employee.department)}</span><button type="button" class="btn btn-ghost btn-small" data-sm14-action="clear-employee">Ganti Karyawan</button>`;
+    selected.classList.remove('sm14-hidden');
+  }
+  if (sm14El('sm14EmployeeSearch')) sm14El('sm14EmployeeSearch').value = employee.name + ' · ' + employee.nik;
+  sm14El('sm14Suggestions')?.classList.add('sm14-hidden');
+}
+function sm14ClearEmployee() {
+  appState.sm14.selectedEmployee = null;
+  ['sm14Nik', 'sm14Name', 'sm14Position', 'sm14Department', 'sm14Jobsite', 'sm14Section'].forEach(id => { const el = sm14El(id); if (el) { el.value = ''; el.readOnly = ['sm14Name','sm14Department'].includes(id); } });
+  if (sm14El('sm14EmployeeSearch')) sm14El('sm14EmployeeSearch').value = '';
+  sm14El('sm14SelectedEmployee')?.classList.add('sm14-hidden');
+  sm14El('sm14Suggestions')?.classList.add('sm14-hidden');
+}
+function sm14BindForm(record) {
+  const s = appState.sm14;
+  s.selectedEmployee = record ? { nik: record.NIK, name: record.Nama, position: record.Position, department: record.Departemen, jobsite: record.Jobsite, section: record.Section } : null;
+  const typeEl = sm14El('sm14TypeSimper');
+  typeEl?.addEventListener('change', () => {
+    sm14ClearEmployee();
+    sm14ToggleMovingFields();
+    if (typeEl.value && sm14El('sm14EmployeeSearch')) sm14El('sm14EmployeeSearch').disabled = false;
+  });
+  sm14ToggleMovingFields();
+  if (record) {
+    sm14FillEmployee(s.selectedEmployee);
+    sm14El('sm14Jobsite').readOnly = false;
+    sm14El('sm14Section').readOnly = false;
+  }
+  const search = sm14El('sm14EmployeeSearch');
+  search?.addEventListener('input', () => {
+    clearTimeout(sm14SearchTimer);
+    const q = search.value.trim();
+    const type = typeEl.value;
+    sm14ClearEmployee();
+    search.value = q;
+    if (!type || q.length < 2) return;
+    sm14SearchTimer = setTimeout(async () => {
+      try {
+        const list = await apiCall('searchSimperMovingEmployees', q, type);
+        s.employeeOptions = list || [];
+        const box = sm14El('sm14Suggestions');
+        if (!box) return;
+        box.innerHTML = s.employeeOptions.length ? s.employeeOptions.map((e, i) => `<button type="button" class="sm14-suggestion" data-sm14-action="pick-employee" data-index="${i}"><strong>${esc(e.name)}</strong><small>${esc(e.nik)} · ${esc(e.department)} · ${esc(e.position || 'Jabatan belum tersedia')} · ${esc(e.jobsite || 'Jobsite belum tersedia')}</small></button>`).join('') : '<div class="sm14-suggestion-empty">Karyawan tidak ditemukan dalam departemen yang diperbolehkan.</div>';
+        box.classList.remove('sm14-hidden');
+      } catch (err) { toast(err.message || String(err), 'error'); }
+    }, 260);
+  });
+  ['versatility', 'currentVersatility'].forEach(id => {
+    document.querySelectorAll(`[data-sm14-check="${id}"]`).forEach(cb => cb.addEventListener('change', () => {
+      if (id === 'currentVersatility') {
+        const all = Array.from(document.querySelectorAll(`[data-sm14-check="${id}"]`));
+        if (cb.value === '-' && cb.checked) all.forEach(x => { if (x !== cb) x.checked = false; });
+        else if (cb.checked) { const none = all.find(x => x.value === '-'); if (none) none.checked = false; }
+      }
+      sm14RefreshMulti(id); sm14FinalPreview();
+    }));
+    sm14El(id + 'Search')?.addEventListener('input', e => {
+      const q = e.target.value.toLowerCase();
+      document.querySelectorAll(`#${id}List [data-sm14-option]`).forEach(label => { label.classList.toggle('sm14-hidden', !label.textContent.toLowerCase().includes(q)); });
+    });
+    sm14RefreshMulti(id);
+  });
+  sm14FinalPreview();
+  ['sm14TheoryDate', 'sm14GpeDate', 'sm14GamDate'].forEach(id => sm14El(id)?.addEventListener('change', sm14UpdateAutoRemarkUi));
+  ['sm14TheoryScore', 'sm14GpeScore', 'sm14GamScore'].forEach(id => sm14El(id)?.addEventListener('blur', event => {
+    const raw = String(event.target.value || '').trim();
+    if (!raw) return;
+    const value = Number(raw.replace(',', '.'));
+    if (Number.isFinite(value) && value >= 0 && value <= 100) event.target.value = value.toFixed(2).replace('.', ',');
+  }));
+  sm14El('sm14Remarks')?.addEventListener('change', sm14UpdateStatusUi);
+  sm14El('sm14Form')?.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (s.busy) return;
+    const payload = {
+      id: sm14El('sm14RecordId').value,
+      typeSimper: sm14El('sm14TypeSimper').value,
+      year: sm14El('sm14Year').value,
+      nik: sm14El('sm14Nik').value,
+      position: sm14El('sm14Position').value,
+      jobsite: sm14El('sm14Jobsite').value,
+      section: sm14El('sm14Section').value,
+      typeMoving: sm14El('sm14TypeMoving')?.value || '',
+      pic: sm14El('sm14Pic')?.value || '',
+      versatility: sm14ReadMulti('versatility'),
+      versatilityCurrent: sm14ReadMulti('currentVersatility'),
+      tanggalTeori: sm14El('sm14TheoryDate').value,
+      nilaiTeori: sm14El('sm14TheoryScore').value,
+      tanggalTesPraktekGpe: sm14El('sm14GpeDate')?.value || '',
+      nilaiPraktekGpe: sm14El('sm14GpeScore')?.value || '',
+      tanggalPraktekGam: sm14El('sm14GamDate').value,
+      nilaiPraktekGam: sm14El('sm14GamScore').value,
+      remarks: sm14El('sm14Remarks').value
+    };
+    if (!s.selectedEmployee || !payload.nik) return toast('Pilih karyawan yang sesuai dari hasil pencarian NIK atau Nama.', 'warning');
+    if (!payload.typeSimper) return toast('Pilih Type Simper terlebih dahulu.', 'warning');
+    if (!payload.jobsite) return toast('Pilih Jobsite dari daftar konfigurasi.', 'warning');
+    if (payload.typeSimper === 'Moving' && !payload.typeMoving) return toast('Pilih Type Moving.', 'warning');
+    if (payload.typeSimper === 'Moving' && !payload.pic) return toast('Pilih PIC untuk pendaftaran SIMPER Moving.', 'warning');
+    if (!payload.versatility.length) return toast('Pilih minimal satu Versatility yang akan ditambahkan.', 'warning');
+    const scoreFields = [payload.nilaiTeori, payload.nilaiPraktekGpe, payload.nilaiPraktekGam];
+    for (const score of scoreFields) {
+      if (score === '') continue;
+      const normalized = String(score).trim().replace(',', '.');
+      if (!/^\d{1,3}(?:\.\d{1,2})?$/.test(normalized) || Number(normalized) < 0 || Number(normalized) > 100) {
+        return toast('Nilai harus berada pada rentang 0–100 dan maksimal dua angka desimal.', 'error');
+      }
+    }
+    const file = sm14El('sm14CertificateFile')?.files?.[0] || null;
+    if (file) {
+      const ext = file.name.toLowerCase().split('.').pop();
+      if (!['pdf','jpg','jpeg','png'].includes(ext)) return toast('Format sertifikat hanya PDF, JPG, JPEG, atau PNG.', 'error');
+      if (file.size > 8 * 1024 * 1024) return toast('Ukuran sertifikat maksimal 8 MB.', 'error');
+    }
+    await sm14SubmitPayload(payload, file, false);
+  });
+}
+async function sm14SubmitPayload(payload, file, allowDuplicates) {
+  const s = appState.sm14;
+  s.busy = true;
+  const submit = sm14El('sm14Submit'); if (submit) { submit.disabled = true; submit.textContent = 'Menyimpan...'; }
+  try {
+    payload.allowDuplicates = !!allowDuplicates;
+    const result = await apiCall('saveSimperMovingRegistration', payload);
+    if (result.needsConfirmation) {
+      s.pendingDuplicate = { payload: payload, file: file };
+      const list = result.warnings || [];
+      const body = `<div class="sm14-warning-box"><i data-lucide="alert-triangle"></i><div><strong>Pengajuan serupa atau unit yang sudah dimiliki terdeteksi.</strong><ul class="sm14-duplicate-list">${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p style="margin:8px 0 0">Apakah Anda tetap ingin melanjutkan pengajuan ini?</p></div></div>`;
+      showModal('Peringatan Pengajuan SIMPER', body, '<button type="button" class="btn btn-outline" data-sm14-action="cancel-duplicate">Cancel</button><button type="button" class="btn btn-primary" data-sm14-action="continue-duplicate">Lanjutkan</button>');
+      refreshIcons();
+      return;
+    }
+    if (!result.success) throw new Error('Pendaftaran tidak berhasil disimpan.');
+    if (file) {
+      try {
+        const dataUrl = await sm14ReadFileAsDataUrl(file);
+        await apiCall('uploadSimperMovingCertificate', { id: result.id, fileName: file.name, mimeType: file.type, base64: dataUrl });
+        toast('Data dan sertifikat berhasil disimpan.');
+      } catch (uploadError) {
+        toast('Data ' + result.id + ' tersimpan, tetapi upload sertifikat gagal: ' + uploadError.message, 'warning');
+        s.page = 1;
+        await renderSimperMovingRegistration();
+        await sm14OpenRecord(result.id, false);
+        return;
+      }
+    } else toast(result.message || 'Data berhasil disimpan.');
+    s.editingRecord = null; s.selectedEmployee = null; s.page = 1; s.search = '';
+    await renderSimperMovingRegistration();
+  } catch (err) {
+    toast(err.message || String(err), 'error');
+  } finally {
+    s.busy = false;
+    const button = sm14El('sm14Submit'); if (button) { button.disabled = false; button.innerHTML = '<i data-lucide="save"></i> Simpan'; refreshIcons(); }
+  }
+}
+function sm14ReadFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('File sertifikat tidak dapat dibaca oleh browser.'));
+    reader.readAsDataURL(file);
+  });
+}
+function sm14ModalField(label, id, value, type='text', attrs='') {
+  return `<div class="sm14-field"><label for="${id}">${label}</label><input id="${id}" class="field-control" type="${type}" value="${esc(value || '')}" ${attrs}></div>`;
+}
+function sm14ModalRenderEditForm(record) {
+  const b = appState.sm14.bootstrap;
+  const r = record || {};
+  const moving = r['Type Simper'] === 'Moving';
+  const current = Array.isArray(r['Versatility Saat Ini']) && r['Versatility Saat Ini'].length ? r['Versatility Saat Ini'] : ['-'];
+  const requested = Array.isArray(r.Versatility) ? r.Versatility : [];
+  const cert = r.Sertifikat || 'Belum Memiliki';
+  return `<form id="sm14ModalForm" autocomplete="off">
+    <input type="hidden" id="sm14MRecordId" value="${esc(r['ID Pendaftar'] || '')}">
+    <div class="sm14-modal-grid">
+      <div class="sm14-field"><label for="sm14MTypeSimper">Type Simper <span style="color:#dc5252">*</span></label><select id="sm14MTypeSimper" class="field-select" required>${sm14SelectOptions(b.types, r['Type Simper'] || '', 'Pilih Type Simper')}</select><small class="sm14-helper">Jika jenis SIMPER diubah, karyawan harus dipilih kembali. ID Pendaftar akan disesuaikan otomatis.</small></div>
+      <div class="sm14-field"><label for="sm14MYear">Tahun <span style="color:#dc5252">*</span></label><select id="sm14MYear" class="field-select" required>${sm14SelectOptions(Array.from(new Set((b.years || []).concat(r.Tahun ? [Number(r.Tahun)] : []))).sort((a,b)=>a-b), r.Tahun || b.currentYear, 'Pilih Tahun')}</select></div>
+      <div class="sm14-field sm14-field-full"><label for="sm14MEmployeeSearch">Cari Karyawan (NIK atau Nama) <span style="color:#dc5252">*</span></label><input id="sm14MEmployeeSearch" class="field-control" type="search" placeholder="Ketik NIK atau nama karyawan..." value="${esc(r.Nama ? `${r.Nama} · ${r.NIK || ''}` : '')}"><div id="sm14MSuggestions" class="sm14-suggestions sm14-hidden"></div><div id="sm14MSelectedEmployee" class="sm14-selected-employee"><span><strong>${esc(r.Nama || '')}</strong><br>${esc(r.NIK || '')} · ${esc(r.Departemen || '')}</span><button type="button" class="btn btn-ghost btn-small" data-sm14-action="clear-modal-employee">Ganti Karyawan</button></div><input type="hidden" id="sm14MNik" value="${esc(r.NIK || '')}"><small class="sm14-helper">Instruktur hanya untuk Training Center; Moving hanya untuk Plant atau Plant-JO.</small></div>
+      ${sm14ModalField('Nama','sm14MName',r.Nama || '','text','readonly')}
+      ${sm14ModalField('Position','sm14MPosition',r.Position || '')}
+      <div class="sm14-field"><label for="sm14MJobsite">Jobsite <span style="color:#dc5252">*</span></label><select id="sm14MJobsite" class="field-select" required>${sm14SelectOptions(b.jobsites, r.Jobsite || '', 'Pilih Jobsite')}</select></div>
+      <div class="sm14-field"><label for="sm14MDepartment">Departemen</label><input id="sm14MDepartment" class="field-control sm14-readonly" readonly value="${esc(r.Departemen || '')}"></div>
+      <div id="sm14MSectionWrap" class="sm14-field ${moving ? '' : 'sm14-hidden'}"><label for="sm14MSection">Section (Khusus Moving)</label><input id="sm14MSection" class="field-control" value="${esc(r.Section || '')}" placeholder="Section karyawan"></div>
+      ${sm14MultiHtml('sm14MVersatility','Versatility',b.versatility,requested,false)}
+      ${sm14MultiHtml('sm14MCurrentVersatility','Versatility Saat Ini',b.versatility,current,true)}
+      <div class="sm14-field sm14-field-full"><label>Final Versatility (otomatis)</label><div class="sm14-final-preview" id="sm14MFinalVersatility">${esc((Array.isArray(r['Final Versatility']) ? r['Final Versatility'] : []).join(' | ') || 'Final Versatility akan terbentuk otomatis.')}</div></div>
+      <div class="sm14-field"><label for="sm14MTheoryDate">Tanggal Teori</label><input id="sm14MTheoryDate" class="field-control" type="date" value="${esc(r['Tanggal Teori'] || '')}"></div>
+      <div class="sm14-field"><label for="sm14MTheoryScore">Avr. Nilai Teori (0–100)</label><input id="sm14MTheoryScore" class="field-control" type="text" inputmode="decimal" maxlength="6" value="${esc(String(r['Avr. Nilai Teori'] || '').replace('.', ','))}" placeholder="Contoh: 85,50"></div>
+      <div id="sm14MMovingFields" class="sm14-moving-fields ${moving ? '' : 'sm14-hidden'}"><h3>Field Khusus SIMPER Moving</h3><div class="sm14-form-grid">
+        <div class="sm14-field"><label for="sm14MTypeMoving">Type Moving <span style="color:#dc5252">*</span></label><select id="sm14MTypeMoving" class="field-select">${sm14SelectOptions(b.movingTypes, r['Type Moving'] || '', 'Pilih Type Moving')}</select></div>
+        <div class="sm14-field"><label for="sm14MPic">PIC <span style="color:#dc5252">*</span></label><select id="sm14MPic" class="field-select">${sm14SelectOptions(b.pics, r.PIC || '', 'Pilih PIC')}</select></div>
+        <div class="sm14-field"><label for="sm14MGpeDate">Tanggal Tes Praktek GPE</label><input id="sm14MGpeDate" class="field-control" type="date" value="${esc(r['Tanggal Tes Praktek GPE'] || '')}"></div>
+        <div class="sm14-field"><label for="sm14MGpeScore">Avr. Nilai Praktek GPE (0–100)</label><input id="sm14MGpeScore" class="field-control" type="text" inputmode="decimal" maxlength="6" value="${esc(String(r['Avr. Nilai Praktek GPE'] || '').replace('.', ','))}" placeholder="Contoh: 85,50"></div>
+      </div></div>
+      <div class="sm14-field"><label for="sm14MGamDate">Tanggal Praktek GAM</label><input id="sm14MGamDate" class="field-control" type="date" value="${esc(r['Tanggal Praktek GAM'] || '')}"></div>
+      <div class="sm14-field"><label for="sm14MGamScore">Avr. Nilai Praktek GAM (0–100)</label><input id="sm14MGamScore" class="field-control" type="text" inputmode="decimal" maxlength="6" value="${esc(String(r['Avr. Nilai Praktek GAM'] || '').replace('.', ','))}" placeholder="Contoh: 85,50"></div>
+      <div class="sm14-field"><label>Keterangan Sertifikat</label><div><span class="sm14-certificate-status ${cert === 'Sudah Memiliki' ? 'owned' : ''}">${esc(cert)}</span><small class="sm14-helper" style="display:block;margin-top:5px">Upload atau ganti sertifikat di sini. Preview akan dibahas pada Sub Menu 15.</small>${r['Certificate File Name'] ? `<small class="sm14-helper">File aktif: ${esc(r['Certificate File Name'])}</small>` : ''}</div></div>
+      <div class="sm14-field"><label for="sm14MCertificateFile">Upload Sertifikat (PDF/JPG/JPEG/PNG)</label><input id="sm14MCertificateFile" class="field-control" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"><small class="sm14-helper">Opsional, maksimal 8 MB. File sebelumnya tetap disimpan sebagai riwayat.</small></div>
+      <div class="sm14-field"><label for="sm14MRemarks">Remarks</label><select id="sm14MRemarks" class="field-select">${sm14SelectOptions(b.remarks, r.Remarks || 'Waiting Tes Teori')}</select></div>
+      <div class="sm14-field"><label for="sm14MStatus">Status (otomatis)</label><input id="sm14MStatus" class="field-control sm14-readonly" readonly value="${esc(r.Status || sm14StatusForUi(r.Remarks || 'Waiting Tes Teori'))}"><small class="sm14-helper">Status mengikuti Remarks.</small></div>
+    </div>
+    <div class="sm14-modal-actions"><button type="button" class="btn btn-ghost danger-text" data-sm14-action="archive-modal" data-id="${esc(r['ID Pendaftar'] || '')}">Arsipkan</button><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-outline" data-sm14-action="close-sm14-modal">Tutup</button><button type="submit" class="btn btn-primary" id="sm14ModalSubmit"><i data-lucide="save"></i> Simpan Perubahan</button></div></div>
+  </form>`;
+}
+function sm14ModalReadMulti(id) {
+  return Array.from(document.querySelectorAll(`[data-sm14-check="${id}"]:checked`)).map(el => el.value);
+}
+function sm14ModalRefreshFinal() {
+  const current = sm14ModalReadMulti('sm14MCurrentVersatility').filter(x => x !== '-');
+  const requested = sm14ModalReadMulti('sm14MVersatility');
+  const finalItems = Array.from(new Set(current.concat(requested)));
+  const preview = sm14El('sm14MFinalVersatility');
+  if (preview) preview.textContent = finalItems.length ? finalItems.join(' | ') : 'Final Versatility akan terbentuk otomatis.';
+  sm14RefreshMulti('sm14MCurrentVersatility');
+  sm14RefreshMulti('sm14MVersatility');
+}
+function sm14ModalFillEmployee(employee) {
+  const s = appState.sm14;
+  s.modalSelectedEmployee = employee;
+  const set = (id, value) => { const el = sm14El(id); if (el) el.value = value || ''; };
+  set('sm14MNik', employee.nik); set('sm14MName', employee.name); set('sm14MPosition', employee.position);
+  set('sm14MDepartment', employee.department); set('sm14MSection', employee.section);
+  const jobsite = sm14El('sm14MJobsite');
+  const jobsites = s.bootstrap.jobsites || [];
+  if (jobsite) jobsite.value = jobsites.indexOf(String(employee.jobsite || '').trim()) >= 0 ? String(employee.jobsite).trim() : '';
+  const selected = sm14El('sm14MSelectedEmployee');
+  if (selected) {
+    selected.innerHTML = `<span><strong>${esc(employee.name)}</strong><br>${esc(employee.nik)} · ${esc(employee.department)}</span><button type="button" class="btn btn-ghost btn-small" data-sm14-action="clear-modal-employee">Ganti Karyawan</button>`;
+    selected.classList.remove('sm14-hidden');
+  }
+  const search = sm14El('sm14MEmployeeSearch');
+  if (search) search.value = employee.name + ' · ' + employee.nik;
+  sm14El('sm14MSuggestions')?.classList.add('sm14-hidden');
+}
+function sm14ModalClearEmployee() {
+  appState.sm14.modalSelectedEmployee = null;
+  ['sm14MNik','sm14MName','sm14MPosition','sm14MDepartment','sm14MJobsite','sm14MSection'].forEach(id => { const el = sm14El(id); if (el) el.value = ''; });
+  const search = sm14El('sm14MEmployeeSearch'); if (search) search.value = '';
+  sm14El('sm14MSelectedEmployee')?.classList.add('sm14-hidden');
+  sm14El('sm14MSuggestions')?.classList.add('sm14-hidden');
+}
+function sm14ModalToggleMoving() {
+  const isMoving = sm14El('sm14MTypeSimper')?.value === 'Moving';
+  sm14El('sm14MMovingFields')?.classList.toggle('sm14-hidden', !isMoving);
+  sm14El('sm14MSectionWrap')?.classList.toggle('sm14-hidden', !isMoving);
+  ['sm14MTypeMoving','sm14MPic'].forEach(id => { const el = sm14El(id); if (el) el.required = isMoving; });
+  if (!isMoving) ['sm14MSection','sm14MTypeMoving','sm14MPic','sm14MGpeDate','sm14MGpeScore'].forEach(id => { const el = sm14El(id); if (el) el.value = ''; });
+  sm14ModalUpdateAutoRemark();
+}
+function sm14ModalUpdateStatus() {
+  const remarks = sm14El('sm14MRemarks')?.value || 'Waiting Tes Teori';
+  const status = sm14El('sm14MStatus');
+  if (status) status.value = sm14StatusForUi(remarks);
+}
+function sm14ModalUpdateAutoRemark() {
+  const remarks = sm14El('sm14MRemarks');
+  if (!remarks || !sm14IsAutoRemarkUi(remarks.value)) { sm14ModalUpdateStatus(); return; }
+  const type = sm14El('sm14MTypeSimper')?.value || '';
+  const theory = sm14El('sm14MTheoryDate')?.value || '';
+  const gpe = type === 'Moving' ? (sm14El('sm14MGpeDate')?.value || '') : '';
+  const gam = sm14El('sm14MGamDate')?.value || '';
+  if (gam) remarks.value = 'Tes Praktek GAM';
+  else if (type === 'Moving' && gpe) remarks.value = 'Tes Praktek Internal';
+  else if (theory) remarks.value = 'Tes Teori';
+  else remarks.value = 'Waiting Tes Teori';
+  sm14ModalUpdateStatus();
+}
+function sm14ModalBindEditForm(record) {
+  const s = appState.sm14;
+  s.modalSelectedEmployee = { nik: record.NIK, name: record.Nama, position: record.Position, department: record.Departemen, jobsite: record.Jobsite, section: record.Section };
+  sm14ModalFillEmployee(s.modalSelectedEmployee);
+  const type = sm14El('sm14MTypeSimper');
+  type?.addEventListener('change', () => {
+    sm14ModalClearEmployee();
+    sm14ModalToggleMoving();
+    const search = sm14El('sm14MEmployeeSearch');
+    if (search) search.disabled = !type.value;
+  });
+  sm14El('sm14MEmployeeSearch')?.addEventListener('input', () => {
+    clearTimeout(s.modalSearchTimer);
+    const query = sm14El('sm14MEmployeeSearch').value.trim();
+    const selectedType = type?.value || '';
+    sm14ModalClearEmployee();
+    sm14El('sm14MEmployeeSearch').value = query;
+    if (!selectedType || query.length < 2) return;
+    s.modalSearchTimer = setTimeout(async () => {
+      try {
+        s.modalEmployeeOptions = await apiCall('searchSimperMovingEmployees', query, selectedType) || [];
+        const box = sm14El('sm14MSuggestions');
+        if (!box) return;
+        box.innerHTML = s.modalEmployeeOptions.length ? s.modalEmployeeOptions.map((e, i) => `<button type="button" class="sm14-suggestion" data-sm14-action="pick-modal-employee" data-index="${i}"><strong>${esc(e.name)}</strong><small>${esc(e.nik)} · ${esc(e.department)} · ${esc(e.position || 'Jabatan belum tersedia')} · ${esc(e.jobsite || 'Jobsite belum tersedia')}</small></button>`).join('') : '<div class="sm14-suggestion-empty">Karyawan tidak ditemukan dalam departemen yang diperbolehkan.</div>';
+        box.classList.remove('sm14-hidden');
+      } catch (err) { toast(err.message || String(err), 'error'); }
+    }, 260);
+  });
+  ['sm14MVersatility','sm14MCurrentVersatility'].forEach(id => {
+    document.querySelectorAll(`[data-sm14-check="${id}"]`).forEach(cb => cb.addEventListener('change', () => {
+      if (id === 'sm14MCurrentVersatility') {
+        const all = Array.from(document.querySelectorAll(`[data-sm14-check="${id}"]`));
+        if (cb.value === '-' && cb.checked) all.forEach(x => { if (x !== cb) x.checked = false; });
+        else if (cb.checked) { const none = all.find(x => x.value === '-'); if (none) none.checked = false; }
+      }
+      sm14ModalRefreshFinal();
+    }));
+    sm14El(id + 'Search')?.addEventListener('input', e => {
+      const q = e.target.value.toLowerCase();
+      document.querySelectorAll(`#${id}List [data-sm14-option]`).forEach(label => label.classList.toggle('sm14-hidden', !label.textContent.toLowerCase().includes(q)));
+    });
+  });
+  sm14ModalRefreshFinal();
+  ['sm14MTheoryDate','sm14MGpeDate','sm14MGamDate'].forEach(id => sm14El(id)?.addEventListener('change', sm14ModalUpdateAutoRemark));
+  ['sm14MTheoryScore','sm14MGpeScore','sm14MGamScore'].forEach(id => sm14El(id)?.addEventListener('blur', event => {
+    const raw = String(event.target.value || '').trim();
+    if (!raw) return;
+    const value = Number(raw.replace(',', '.'));
+    if (Number.isFinite(value) && value >= 0 && value <= 100) event.target.value = value.toFixed(2).replace('.', ',');
+  }));
+  sm14El('sm14MRemarks')?.addEventListener('change', sm14ModalUpdateStatus);
+  sm14El('sm14ModalForm')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (s.busy) return;
+    const payload = {
+      id: sm14El('sm14MRecordId').value,
+      typeSimper: sm14El('sm14MTypeSimper').value,
+      year: sm14El('sm14MYear').value,
+      nik: sm14El('sm14MNik').value,
+      position: sm14El('sm14MPosition').value,
+      jobsite: sm14El('sm14MJobsite').value,
+      section: sm14El('sm14MSection').value,
+      typeMoving: sm14El('sm14MTypeMoving')?.value || '',
+      pic: sm14El('sm14MPic')?.value || '',
+      versatility: sm14ModalReadMulti('sm14MVersatility'),
+      versatilityCurrent: sm14ModalReadMulti('sm14MCurrentVersatility'),
+      tanggalTeori: sm14El('sm14MTheoryDate').value,
+      nilaiTeori: sm14El('sm14MTheoryScore').value,
+      tanggalTesPraktekGpe: sm14El('sm14MGpeDate')?.value || '',
+      nilaiPraktekGpe: sm14El('sm14MGpeScore')?.value || '',
+      tanggalPraktekGam: sm14El('sm14MGamDate').value,
+      nilaiPraktekGam: sm14El('sm14MGamScore').value,
+      remarks: sm14El('sm14MRemarks').value
+    };
+    if (!s.modalSelectedEmployee || !payload.nik) return toast('Pilih karyawan yang sesuai dari hasil pencarian.', 'warning');
+    if (!payload.typeSimper) return toast('Pilih Type Simper.', 'warning');
+    if (!payload.jobsite) return toast('Pilih Jobsite dari daftar konfigurasi.', 'warning');
+    if (payload.typeSimper === 'Moving' && !payload.typeMoving) return toast('Pilih Type Moving.', 'warning');
+    if (payload.typeSimper === 'Moving' && !payload.pic) return toast('Pilih PIC.', 'warning');
+    if (!payload.versatility.length) return toast('Pilih minimal satu Versatility.', 'warning');
+    const scores = [payload.nilaiTeori,payload.nilaiPraktekGpe,payload.nilaiPraktekGam];
+    for (const score of scores) {
+      if (score === '') continue;
+      const normalized = String(score).trim().replace(',', '.');
+      if (!/^\d{1,3}(?:\.\d{1,2})?$/.test(normalized) || Number(normalized) < 0 || Number(normalized) > 100) return toast('Nilai harus berada pada rentang 0–100 dan maksimal dua angka desimal.', 'error');
+    }
+    const file = sm14El('sm14MCertificateFile')?.files?.[0] || null;
+    if (file) {
+      const ext = file.name.toLowerCase().split('.').pop();
+      if (!['pdf','jpg','jpeg','png'].includes(ext)) return toast('Format sertifikat hanya PDF, JPG, JPEG, atau PNG.', 'error');
+      if (file.size > 8 * 1024 * 1024) return toast('Ukuran sertifikat maksimal 8 MB.', 'error');
+    }
+    await sm14SubmitModalPayload(payload, file, false);
+  });
+}
+function sm14RenderArchiveDetail(record) {
+  const fields = [
+    ['ID Pendaftar', record['ID Pendaftar']], ['Type Simper', record['Type Simper']], ['Tahun', record.Tahun],
+    ['NIK', record.NIK], ['Nama', record.Nama], ['Position', record.Position], ['Departemen', record.Departemen],
+    ['Jobsite', record.Jobsite], ['Section', record.Section], ['Type Moving', record['Type Moving']], ['PIC', record.PIC],
+    ['Versatility', Array.isArray(record.Versatility) ? record.Versatility.join(' | ') : record.Versatility],
+    ['Versatility Saat Ini', Array.isArray(record['Versatility Saat Ini']) ? record['Versatility Saat Ini'].join(' | ') : record['Versatility Saat Ini']],
+    ['Final Versatility', Array.isArray(record['Final Versatility']) ? record['Final Versatility'].join(' | ') : record['Final Versatility']],
+    ['Tanggal Teori', record['Tanggal Teori']], ['Avr. Nilai Teori', record['Avr. Nilai Teori']],
+    ['Tanggal Tes Praktek GPE', record['Tanggal Tes Praktek GPE']], ['Avr. Nilai Praktek GPE', record['Avr. Nilai Praktek GPE']],
+    ['Tanggal Praktek GAM', record['Tanggal Praktek GAM']], ['Avr. Nilai Praktek GAM', record['Avr. Nilai Praktek GAM']],
+    ['Sertifikat', record.Sertifikat], ['Remarks', record.Remarks], ['Status', record.Status],
+    ['Waktu Arsip', record['Archived At']], ['Diarsipkan Oleh', record['Archived By']], ['Alasan Arsip', record['Archive Reason']]
+  ];
+  return `<div class="sm14-detail-grid">${fields.filter(item => item[1] !== '' && item[1] !== null && item[1] !== undefined).map(item => `<div class="sm14-detail-item"><label>${esc(item[0])}</label><div>${sm14Text(item[1])}</div></div>`).join('')}</div>`;
+}
+async function sm14OpenRecord(id, archiveMode) {
+  const record = await apiCall(archiveMode ? 'getSimperMovingArchiveRegistration' : 'getSimperMovingRegistration', id);
+  if (archiveMode) {
+    showModal('Detail Arsip SIMPER · ' + id, sm14RenderArchiveDetail(record), `<button type="button" class="btn btn-outline" data-sm14-action="close-sm14-modal">Tutup</button><button type="button" class="btn btn-primary" data-sm14-action="restore-modal" data-id="${esc(id)}">Pulihkan Data</button>`);
+    document.querySelector('#modalHost .modal')?.classList.add('sm14-edit-modal');
+    return;
+  }
+  showModal('Detail dan Edit Pendaftaran · ' + id, sm14ModalRenderEditForm(record));
+  document.querySelector('#modalHost .modal')?.classList.add('sm14-edit-modal');
+  sm14ModalBindEditForm(record);
+}
+async function sm14SubmitModalPayload(payload, file, allowDuplicates) {
+  const s = appState.sm14;
+  s.busy = true;
+  const button = sm14El('sm14ModalSubmit');
+  if (button) { button.disabled = true; button.textContent = 'Menyimpan...'; }
+  try {
+    payload.allowDuplicates = !!allowDuplicates;
+    const result = await apiCall('saveSimperMovingRegistration', payload);
+    if (result.needsConfirmation) {
+      s.modalPendingDuplicate = { payload: payload, file: file };
+      const items = result.warnings || [];
+      const body = `<div class="sm14-warning-box"><i data-lucide="alert-triangle"></i><div><strong>Pengajuan serupa atau unit yang sudah dimiliki terdeteksi.</strong><ul class="sm14-duplicate-list">${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p style="margin:8px 0 0">Apakah Anda tetap ingin melanjutkan perubahan ini?</p></div></div>`;
+      showModal('Konfirmasi Perubahan SIMPER', body, '<button type="button" class="btn btn-outline" data-sm14-action="cancel-modal-duplicate">Cancel</button><button type="button" class="btn btn-primary" data-sm14-action="continue-modal-duplicate">Lanjutkan</button>');
+      refreshIcons();
+      return;
+    }
+    if (!result.success) throw new Error('Perubahan data tidak berhasil disimpan.');
+    let uploadFailed = '';
+    if (file) {
+      try {
+        const dataUrl = await sm14ReadFileAsDataUrl(file);
+        await apiCall('uploadSimperMovingCertificate', { id: result.id, fileName: file.name, mimeType: file.type, base64: dataUrl });
+      } catch (uploadError) { uploadFailed = uploadError.message || String(uploadError); }
+    }
+    closeModal();
+    await renderSimperMovingRegistration();
+    if (uploadFailed) {
+      toast('Perubahan data tersimpan, tetapi upload sertifikat gagal: ' + uploadFailed, 'warning');
+      await sm14OpenRecord(result.id, false);
+    } else toast(result.message || 'Perubahan data berhasil disimpan.');
+  } catch (err) {
+    toast(err.message || String(err), 'error');
+  } finally {
+    s.busy = false;
+    const submit = sm14El('sm14ModalSubmit');
+    if (submit) { submit.disabled = false; submit.innerHTML = '<i data-lucide="save"></i> Simpan Perubahan'; refreshIcons(); }
+  }
+}
+
+async function sm14HandleAction(button) {
+  const s = appState.sm14;
+  const action = button.dataset.sm14Action;
+  if (action === 'pick-employee') {
+    const employee = s.employeeOptions[Number(button.dataset.index)]; if (employee) sm14FillEmployee(employee); return;
+  }
+  if (action === 'pick-modal-employee') {
+    const employee = s.modalEmployeeOptions[Number(button.dataset.index)]; if (employee) sm14ModalFillEmployee(employee); return;
+  }
+  if (action === 'clear-employee') { sm14ClearEmployee(); return; }
+  if (action === 'clear-modal-employee') { sm14ModalClearEmployee(); return; }
+  if (action === 'reset-form') { s.editingRecord = null; s.selectedEmployee = null; await renderSimperMovingRegistration(); return; }
+  if (action === 'open-record') { await sm14OpenRecord(button.dataset.id, false); return; }
+  if (action === 'open-archived') { await sm14OpenRecord(button.dataset.id, true); return; }
+  if (action === 'close-sm14-modal') { closeModal(); return; }
+  if (action === 'archive-modal') {
+    const id = button.dataset.id;
+    if (!confirm('Arsipkan data ' + id + '? Data tidak dihapus permanen dan dapat dipulihkan dari tab Arsip.')) return;
+    const result = await apiCall('archiveSimperMovingRegistration', id);
+    closeModal(); toast(result.message); await renderSimperMovingRegistration(); return;
+  }
+  if (action === 'restore-modal') {
+    const id = button.dataset.id;
+    if (!confirm('Pulihkan data ' + id + ' ke daftar pendaftaran aktif?')) return;
+    const result = await apiCall('restoreSimperMovingRegistration', id);
+    closeModal(); toast(result.message); s.archivePage = 1; await renderSimperMovingRegistration(); return;
+  }
+  if (action === 'tab-active') { s.tab = 'active'; s.page = 1; await renderSimperMovingRegistration(); return; }
+  if (action === 'tab-archive') { s.tab = 'archive'; s.archivePage = 1; await renderSimperMovingRegistration(); return; }
+  if (action === 'page') { s.page = Math.max(1, Number(button.dataset.page)); await renderSimperMovingRegistration(); return; }
+  if (action === 'archive-page') { s.archivePage = Math.max(1, Number(button.dataset.page)); await renderSimperMovingRegistration(); return; }
+  if (action === 'reset-filters') { s.search = ''; s.type = ''; s.status = ''; s.year = ''; s.page = 1; s.archivePage = 1; await renderSimperMovingRegistration(); return; }
+  if (action === 'cancel-duplicate') { s.pendingDuplicate = null; closeModal(); return; }
+  if (action === 'continue-duplicate') {
+    const pending = s.pendingDuplicate; if (!pending) { closeModal(); return; }
+    closeModal(); s.pendingDuplicate = null;
+    await sm14SubmitPayload(pending.payload, pending.file, true); return;
+  }
+  if (action === 'cancel-modal-duplicate') { s.modalPendingDuplicate = null; closeModal(); return; }
+  if (action === 'continue-modal-duplicate') {
+    const pending = s.modalPendingDuplicate; if (!pending) { closeModal(); return; }
+    closeModal(); s.modalPendingDuplicate = null;
+    await sm14SubmitModalPayload(pending.payload, pending.file, true); return;
+  }
+}
+
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-sm14-action]');
+  if (!button) return;
+  event.preventDefault();
+  try { await sm14HandleAction(button); }
+  catch (err) { toast(err.message || String(err), 'error'); }
+});
+document.addEventListener('keydown', async event => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const target = event.target.closest('.sm14-clickable-row, .sm14-mobile-card-clickable');
+  if (!target) return;
+  event.preventDefault();
+  try { await sm14HandleAction(target); }
+  catch (err) { toast(err.message || String(err), 'error'); }
+});
+</script>

@@ -1,0 +1,195 @@
+<style>
+  /* G-TCMS Split Screen Global Login. Semua selector diprefix login- agar tidak mengganggu modul lain. */
+  #loginScreen{position:fixed;inset:0;z-index:9000;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(420px,.88fr);min-height:100vh;background:#f7f9fc;color:#142e4d;overflow:hidden;font-family:Inter,Arial,sans-serif}
+  #loginScreen.hidden{display:none!important}
+  .login-visual{position:relative;min-width:0;min-height:100vh;overflow:hidden;background:#102b49;isolation:isolate;touch-action:pan-y;user-select:none}
+  .login-slides,.login-slides:after{position:absolute;inset:0}
+  .login-slides:after{content:"";z-index:2;background:linear-gradient(180deg,rgba(9,28,48,.28) 0%,rgba(9,28,48,.02) 34%,rgba(9,28,48,.68) 100%),linear-gradient(90deg,rgba(13,39,66,.28),rgba(13,39,66,.04));pointer-events:none}
+  .login-slide-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;opacity:0;transform:scale(1.035);transition:opacity 900ms ease,transform 6s ease;z-index:1;background:#183b5d}
+  .login-slide-image.active{opacity:1;transform:scale(1);z-index:1}
+  .login-visual:before{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;border:1px solid rgba(255,255,255,.08)}
+  .login-gpe-brand{position:absolute;left:clamp(22px,4vw,58px);top:clamp(20px,4vh,42px);z-index:5;display:flex;align-items:center;gap:12px;max-width:260px}
+  .login-gpe-logo{display:block;width:auto;height:clamp(34px,5vw,54px);max-width:min(190px,35vw);object-fit:contain;object-position:left center;filter:drop-shadow(0 3px 12px rgba(0,0,0,.22))}
+  .login-gpe-wordmark{color:#fff;font-size:11px;font-weight:800;letter-spacing:1.8px;text-shadow:0 2px 12px rgba(0,0,0,.3)}
+  .login-visual-caption{position:absolute;z-index:5;left:clamp(24px,4vw,58px);right:clamp(24px,4vw,58px);bottom:clamp(60px,9vh,100px);color:#fff;pointer-events:none}
+  .login-visual-kicker{display:flex;align-items:center;gap:10px;color:rgba(255,255,255,.82);font-size:10px;font-weight:800;letter-spacing:2.1px;text-transform:uppercase}
+  .login-visual-kicker:before{content:"";width:30px;height:2px;background:#e6a52e;border-radius:2px}
+  .login-visual-title{font-size:clamp(25px,3.1vw,44px);line-height:1.12;font-weight:800;letter-spacing:-1.2px;margin:13px 0 8px;max-width:620px;text-shadow:0 4px 18px rgba(0,0,0,.28)}
+  .login-visual-subtitle{font-size:12px;line-height:1.65;color:rgba(255,255,255,.83);max-width:420px;margin:0}
+  .login-slide-controls{position:absolute;z-index:6;left:clamp(24px,4vw,58px);bottom:25px;display:flex;align-items:center;gap:9px}
+  .login-slide-arrow{width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.42);background:rgba(10,30,51,.2);backdrop-filter:blur(8px);border-radius:50%;color:#fff;cursor:pointer;transition:background .2s ease,transform .2s ease}
+  .login-slide-arrow:hover{background:rgba(255,255,255,.22);transform:translateY(-1px)}
+  .login-slide-arrow svg{width:16px;height:16px}
+  .login-slide-dots{display:flex;align-items:center;gap:7px;margin:0 5px}
+  .login-slide-dot{width:7px;height:7px;border:0;border-radius:10px;padding:0;background:rgba(255,255,255,.55);cursor:pointer;transition:width .25s ease,background .25s ease}
+  .login-slide-dot.active{width:24px;background:#fff}
+  .login-visual-index{position:absolute;right:clamp(24px,4vw,58px);bottom:31px;z-index:5;color:rgba(255,255,255,.88);font-size:10px;font-weight:700;letter-spacing:1.5px;font-variant-numeric:tabular-nums}
+  .login-form-panel{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-width:0;min-height:100vh;height:100dvh;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;padding:clamp(28px,5vw,76px);background:radial-gradient(circle at 100% 0%,rgba(37,99,166,.08),transparent 34%),#fff}
+  .login-form-panel:before{content:"";position:absolute;top:0;right:0;width:8px;height:100%;background:linear-gradient(180deg,#142e4d 0%,#2563a6 56%,#e6a52e 100%)}
+  .login-form-wrap{width:100%;max-width:430px;margin:auto;animation:login-form-enter .65s cubic-bezier(.2,.75,.25,1) both}
+  @keyframes login-form-enter{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+  .login-slogan-wrap{min-height:72px;display:flex;align-items:center;justify-content:center;margin:0 auto 25px}
+  .login-slogan-image{display:block;width:min(100%,270px);max-height:82px;object-fit:contain;object-position:center;filter:drop-shadow(0 4px 12px rgba(20,46,77,.08))}
+  .login-slogan-fallback{color:#142e4d;font-size:16px;font-weight:900;letter-spacing:1.8px;text-align:center}
+  .login-heading{text-align:center;margin-bottom:28px}
+  .login-eyebrow{font-size:10px;letter-spacing:2px;text-transform:uppercase;font-weight:800;color:#2563a6;margin-bottom:10px}
+  .login-heading h1{font-size:clamp(26px,2.2vw,33px);line-height:1.15;letter-spacing:-.8px;color:#142e4d;margin:0;font-weight:800}
+  .login-heading p{font-size:12px;line-height:1.6;color:#718096;margin:10px 0 0}
+  .login-field{margin-bottom:17px}
+  .login-field label{display:flex;align-items:center;gap:7px;color:#243b53;font-weight:700;font-size:11px;margin-bottom:8px}
+  .login-field label svg{width:14px;height:14px;color:#64809b}
+  .login-input-wrap{position:relative}
+  .login-input{box-sizing:border-box;width:100%;height:48px;border:1px solid #dbe3ed;border-radius:11px;padding:0 14px 0 43px;background:#fbfcfe;color:#142e4d;font:500 13px Inter,Arial,sans-serif;outline:none;transition:border-color .18s ease,box-shadow .18s ease,background .18s ease}
+  .login-input::placeholder{color:#a0acb9}
+  .login-input:focus{border-color:#3979b9;background:#fff;box-shadow:0 0 0 4px rgba(37,99,166,.11)}
+  .login-input-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:#8a9bad;pointer-events:none}
+  .login-password-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:#718096;display:grid;place-items:center;cursor:pointer}
+  .login-password-toggle:hover{background:#edf3f9;color:#2563a6}
+  .login-password-toggle svg{width:17px;height:17px}
+  .login-password-input{padding-right:48px}
+  .login-options{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 23px}
+  .login-remember{display:inline-flex;align-items:center;gap:8px;color:#5b6d80;font-size:11px;font-weight:600;cursor:pointer;user-select:none}
+  .login-remember input{width:15px;height:15px;margin:0;accent-color:#2563a6;cursor:pointer}
+  .login-remember-help{color:#98a5b3;font-size:10px;text-align:right}
+  .login-submit{position:relative;width:100%;height:48px;border:0;border-radius:11px;background:linear-gradient(105deg,#142e4d,#2563a6);color:#fff;font:800 12px Inter,Arial,sans-serif;letter-spacing:1.3px;cursor:pointer;box-shadow:0 9px 22px rgba(37,99,166,.19);transition:transform .2s ease,box-shadow .2s ease,filter .2s ease}
+  .login-submit:hover{transform:translateY(-1px);box-shadow:0 13px 26px rgba(37,99,166,.25);filter:brightness(1.04)}
+  .login-submit:active{transform:translateY(0)}
+  .login-submit:disabled{opacity:.65;cursor:wait;transform:none}
+  .login-guest-button{width:100%;min-height:46px;margin-top:11px;border:1px solid #cbd8e6;border-radius:11px;background:#f6f9fc;color:#244968;font:800 11px Inter,Arial,sans-serif;letter-spacing:.75px;cursor:pointer;transition:background .18s ease,border-color .18s ease,transform .18s ease}
+  .login-guest-button:hover{background:#edf4fb;border-color:#9bb6d0;transform:translateY(-1px)}
+  .login-guest-button:disabled{opacity:.6;cursor:wait;transform:none}
+  .login-guest-note{display:block;margin:7px 0 0;color:#8493a4;font-size:10px;line-height:1.5;text-align:center}
+  .login-error{display:none;margin:0 0 15px;padding:10px 12px;border:1px solid #f2c7c7;border-radius:9px;background:#fff5f5;color:#a33b3b;font-size:11px;line-height:1.5}
+  .login-error.show{display:block}
+  .login-success{display:none;margin:0 0 15px;padding:10px 12px;border:1px solid #b9e4c8;border-radius:9px;background:#f1fbf4;color:#217744;font-size:11px;line-height:1.5}
+  .login-success.show{display:block}
+  .login-form-footer{margin-top:25px;padding-top:16px;border-top:1px solid #edf1f5;text-align:center;color:#a0acb9;font-size:10px;line-height:1.7}
+  .login-form-footer strong{color:#687d91;font-weight:700}
+  .login-change-note{padding:11px 13px;margin:0 0 17px;border-radius:10px;background:#fff8e8;border:1px solid #f1dfb5;color:#8b671e;font-size:11px;line-height:1.55}
+  .login-change-form{display:none}
+  .login-change-form.show{display:block}
+  .login-main-form.hide{display:none}
+  .login-powered{position:absolute;right:27px;bottom:18px;color:#b1bbc6;font-size:9px;letter-spacing:.3px}
+  .login-loading{font-size:10px;color:#8595a6;margin:14px 0 0;text-align:center;min-height:14px}
+  .login-password-guidance{margin:-4px 0 18px;font-size:10px;line-height:1.5;color:#718096}
+  .login-wave-overlay{position:absolute;inset:0;z-index:10;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(248,251,254,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  .login-wave-overlay.show{display:flex;animation:loginOverlayIn .18s ease both}
+  .login-wave-card{width:min(100%,330px);padding:24px 22px;border:1px solid rgba(37,99,166,.12);border-radius:18px;background:rgba(255,255,255,.97);box-shadow:0 18px 48px rgba(20,46,77,.15);text-align:center}
+  .login-wave-mark{height:48px;display:flex;justify-content:center;align-items:flex-end;gap:5px;margin-bottom:17px}
+  .login-wave-bar{width:6px;height:15px;border-radius:8px;background:linear-gradient(180deg,#4d91c7,#142e4d);transform-origin:center bottom;animation:loginWave 1s ease-in-out infinite}
+  .login-wave-bar:nth-child(2){animation-delay:.12s}.login-wave-bar:nth-child(3){animation-delay:.24s}.login-wave-bar:nth-child(4){animation-delay:.36s}.login-wave-bar:nth-child(5){animation-delay:.48s}.login-wave-bar:nth-child(6){animation-delay:.36s}.login-wave-bar:nth-child(7){animation-delay:.24s}.login-wave-bar:nth-child(8){animation-delay:.12s}
+  .login-wave-title{font-size:14px;font-weight:850;color:#142e4d;letter-spacing:-.2px}
+  .login-wave-subtitle{margin-top:7px;font-size:11px;line-height:1.55;color:#728399}
+  @keyframes loginWave{0%,100%{height:12px;opacity:.55}50%{height:42px;opacity:1}}
+  @keyframes loginOverlayIn{from{opacity:0}to{opacity:1}}
+  @media(max-width:900px){#loginScreen{grid-template-columns:minmax(0,1fr) minmax(370px,.95fr)}.login-form-panel{padding:35px}.login-visual-title{font-size:clamp(24px,3.8vw,36px)}}
+  @media(max-width:700px){#loginScreen{display:flex;flex-direction:column;min-height:100dvh;height:auto;overflow-y:auto;overflow-x:hidden}.login-visual{min-height:250px;height:31vh;max-height:330px;flex:0 0 auto}.login-gpe-brand{left:21px;top:18px}.login-gpe-logo{height:34px}.login-visual-caption{left:22px;right:22px;bottom:62px}.login-visual-title{font-size:25px;margin:9px 0 4px}.login-visual-subtitle{font-size:10px}.login-slide-controls{left:22px;bottom:15px}.login-slide-arrow{width:30px;height:30px}.login-visual-index{right:22px;bottom:24px}.login-form-panel{min-height:0;height:auto;max-height:none;flex:1 0 auto;padding:30px 25px 55px;align-items:center;justify-content:flex-start;overflow:visible}.login-form-panel:before{width:100%;height:4px;top:0;left:0;right:auto;background:linear-gradient(90deg,#142e4d,#2563a6,#e6a52e)}.login-form-wrap{max-width:440px}.login-slogan-wrap{min-height:53px;margin-bottom:15px}.login-slogan-image{max-height:60px;width:min(100%,235px)}.login-heading{margin-bottom:22px}.login-heading h1{font-size:27px}.login-powered{display:none}}
+  @media(prefers-reduced-motion:reduce){.login-slide-image,.login-form-wrap,.login-submit,.login-slide-arrow,.login-wave-bar{transition:none!important;animation:none!important}.login-wave-bar{height:20px!important}}
+</style>
+
+<section id="loginScreen" class="login-screen hidden" aria-label="Login G-TCMS">
+  <section class="login-visual" id="loginVisual" aria-label="Foto operasional GPE">
+    <div class="login-slides" aria-live="off">
+      <img class="login-slide-image active" id="loginSlide1" alt="Visual GPE 1" draggable="false">
+      <img class="login-slide-image" id="loginSlide2" alt="Visual GPE 2" draggable="false">
+      <img class="login-slide-image" id="loginSlide3" alt="Visual GPE 3" draggable="false">
+      <img class="login-slide-image" id="loginSlide4" alt="Visual GPE 4" draggable="false">
+    </div>
+    <div class="login-gpe-brand">
+      <img id="loginGpeLogo" class="login-gpe-logo" alt="Logo PT Graha Prima Energy">
+      <span class="login-gpe-wordmark" id="loginGpeWordmark">PT GRAHA PRIMA ENERGY</span>
+    </div>
+    <div class="login-visual-caption">
+      <div class="login-visual-kicker">PT GRAHA PRIMA ENERGY · TRAINING CENTER</div>
+      <h2 class="login-visual-title">Integrated Training &amp; Operational Excellence</h2>
+      <p class="login-visual-subtitle">GPE Training Management System · A connected workspace for training administration and development.</p>
+    </div>
+    <div class="login-slide-controls">
+      <button class="login-slide-arrow" id="loginSlidePrev" type="button" aria-label="Foto sebelumnya"><i data-lucide="chevron-left"></i></button>
+      <div class="login-slide-dots" id="loginSlideDots" aria-label="Pilih foto">
+        <button class="login-slide-dot active" data-login-slide="0" type="button" aria-label="Tampilkan gambar 1"></button>
+        <button class="login-slide-dot" data-login-slide="1" type="button" aria-label="Tampilkan gambar 2"></button>
+        <button class="login-slide-dot" data-login-slide="2" type="button" aria-label="Tampilkan gambar 3"></button>
+        <button class="login-slide-dot" data-login-slide="3" type="button" aria-label="Tampilkan gambar 4"></button>
+      </div>
+      <button class="login-slide-arrow" id="loginSlideNext" type="button" aria-label="Foto berikutnya"><i data-lucide="chevron-right"></i></button>
+    </div>
+    <div class="login-visual-index" id="loginSlideCounter">01 / 04</div>
+  </section>
+
+  <section class="login-form-panel" aria-label="Form Login">
+    <div class="login-form-wrap">
+      <div class="login-slogan-wrap">
+        <img id="loginSloganLogo" class="login-slogan-image" alt="Good Performance Everyday">
+        <div id="loginSloganFallback" class="login-slogan-fallback" hidden>GOOD PERFORMANCE EVERYDAY</div>
+      </div>
+
+      <div class="login-heading">
+        <div class="login-eyebrow">GPE TRAINING MANAGEMENT SYSTEM</div>
+        <h1 id="loginHeadingTitle">Welcome Back</h1>
+        <p id="loginHeadingDescription">Masuk untuk melanjutkan ke ruang kerja Training Center.</p>
+      </div>
+
+      <div id="loginError" class="login-error" role="alert"></div>
+      <div id="loginSuccess" class="login-success" role="status"></div>
+
+      <form id="loginMainForm" class="login-main-form" autocomplete="on">
+        <div class="login-field">
+          <label for="loginUsername"><i data-lucide="user-round"></i> Username (Nama Karyawan)</label>
+          <div class="login-input-wrap">
+            <i class="login-input-icon" data-lucide="user"></i>
+            <input id="loginUsername" class="login-input" name="username" type="text" placeholder="Masukkan nama karyawan" autocomplete="username" autocapitalize="words" spellcheck="false" required>
+          </div>
+        </div>
+        <div class="login-field">
+          <label for="loginPassword"><i data-lucide="lock-keyhole"></i> Password</label>
+          <div class="login-input-wrap">
+            <i class="login-input-icon" data-lucide="key-round"></i>
+            <input id="loginPassword" class="login-input login-password-input" name="password" type="password" placeholder="Masukkan password" autocomplete="current-password" required>
+            <button id="loginPasswordToggle" class="login-password-toggle" type="button" aria-label="Tampilkan password" title="Tampilkan password"><i data-lucide="eye"></i></button>
+          </div>
+          <small class="login-remember-help" style="display:block;text-align:left;margin-top:7px">Login pertama menggunakan NIK sebagai password sementara.</small>
+        </div>
+        <div class="login-options">
+          <label class="login-remember"><input id="loginRemember" type="checkbox"><span>Remember me</span></label>
+          <span class="login-remember-help">Ingat sesi pada perangkat ini</span>
+        </div>
+        <button id="loginSubmit" class="login-submit" type="submit">SIGN IN</button>
+        <button id="loginGuestButton" class="login-guest-button" type="button"><i data-lucide="user-round"></i> MASUK SEBAGAI GUEST</button>
+        <small class="login-guest-note">Akses Guest dimulai dari Dashboard. Menu tambahan hanya tersedia jika diberikan oleh Admin Trainer.</small>
+      </form>
+
+      <form id="loginChangeForm" class="login-change-form" autocomplete="off">
+        <div class="login-change-note"><strong>Perubahan password diperlukan.</strong><br>Password awal menggunakan NIK. Buat password baru untuk melindungi akun Anda sebelum melanjutkan.</div>
+        <div class="login-field">
+          <label for="loginCurrentPassword"><i data-lucide="key-round"></i> Password saat ini</label>
+          <div class="login-input-wrap"><i class="login-input-icon" data-lucide="lock"></i><input id="loginCurrentPassword" class="login-input" type="password" autocomplete="current-password" required></div>
+        </div>
+        <div class="login-field">
+          <label for="loginNewPassword"><i data-lucide="shield-check"></i> Password baru</label>
+          <div class="login-input-wrap"><i class="login-input-icon" data-lucide="lock-keyhole"></i><input id="loginNewPassword" class="login-input" type="password" autocomplete="new-password" minlength="6" required></div>
+        </div>
+        <div class="login-field">
+          <label for="loginConfirmPassword"><i data-lucide="shield-check"></i> Konfirmasi password baru</label>
+          <div class="login-input-wrap"><i class="login-input-icon" data-lucide="lock-keyhole"></i><input id="loginConfirmPassword" class="login-input" type="password" autocomplete="new-password" minlength="6" required></div>
+        </div>
+        <div class="login-password-guidance">Password minimal 6 karakter, wajib memiliki setidaknya 1 huruf kapital dan 1 simbol (contoh: Gpe@26).</div>
+        <button id="loginChangeSubmit" class="login-submit" type="submit">SIMPAN PASSWORD BARU</button>
+      </form>
+
+      <div class="login-loading" id="loginLoadingText" aria-live="polite"></div>
+      <div class="login-form-footer"><strong>G-TCMS · Version 2.0</strong><br>Integrated System for Training, Administration &amp; Development<br>PT Graha Prima Energy · Training Center</div>
+    </div>
+    <div id="loginLoadingOverlay" class="login-wave-overlay" aria-live="polite" aria-hidden="true">
+      <div class="login-wave-card">
+        <div class="login-wave-mark" aria-hidden="true">
+          <span class="login-wave-bar"></span><span class="login-wave-bar"></span><span class="login-wave-bar"></span><span class="login-wave-bar"></span>
+          <span class="login-wave-bar"></span><span class="login-wave-bar"></span><span class="login-wave-bar"></span><span class="login-wave-bar"></span>
+        </div>
+        <div class="login-wave-title" id="loginWaveTitle">Memeriksa akun Anda</div>
+        <div class="login-wave-subtitle" id="loginWaveSubtitle">Mohon tunggu sebentar.</div>
+      </div>
+    </div>
+    <div class="login-powered">SECURE WORKSPACE · G-TCMS</div>
+  </section>
+</section>

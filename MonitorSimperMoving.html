@@ -1,0 +1,498 @@
+<style>
+  /* Sub Menu 15: seluruh style dibatasi pada prefix sm15 agar tidak memengaruhi halaman lain. */
+  .sm15-page{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .sm15-kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .sm15-kpi{border:1px solid #e2e8f0;border-radius:15px;background:#fff;padding:15px;min-width:0;box-shadow:0 5px 18px rgba(20,46,77,.045)}
+  .sm15-kpi-label{font-size:11px;color:#64748b;font-weight:700;display:block}
+  .sm15-kpi-value{font-size:27px;line-height:1.15;font-weight:800;color:#142e4d;margin-top:7px;font-variant-numeric:tabular-nums}
+  .sm15-kpi-note{font-size:10px;color:#94a3b8;margin-top:5px}
+  .sm15-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .sm15-chart-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:15px;min-width:0}
+  .sm15-chart-card h3{font-size:13px;color:#142e4d;margin:0 0 12px}
+  .sm15-bars{display:flex;flex-direction:column;gap:9px}
+  .sm15-bar-row{display:grid;grid-template-columns:minmax(86px,34%) minmax(30px,1fr) 28px;align-items:center;gap:8px;font-size:11px}
+  .sm15-bar-label{color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sm15-bar-track{height:9px;border-radius:99px;background:#edf2f7;overflow:hidden}
+  .sm15-bar-fill{height:100%;border-radius:99px;background:#2563a6;min-width:2px}
+  .sm15-bar-value{text-align:right;color:#334155;font-weight:700;font-variant-numeric:tabular-nums}
+  .sm15-cert-summary{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .sm15-cert-line{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:#475569;margin-bottom:6px}
+  .sm15-cert-track{height:9px;background:#edf2f7;border-radius:99px;overflow:hidden}
+  .sm15-cert-fill{height:100%;border-radius:99px;background:#16a36a}
+  .sm15-cert-fill.missing{background:#d99a27}
+  .sm15-toolbar{display:flex;gap:9px;align-items:flex-end;flex-wrap:wrap;margin-bottom:13px}
+  .sm15-filter{flex:1 1 145px;min-width:0}
+  .sm15-filter label{display:block;color:#64748b;font-size:10px;font-weight:800;margin:0 0 5px}
+  .sm15-filter input,.sm15-filter select{width:100%;min-width:0}
+  .sm15-tabs{display:flex;gap:7px;flex-wrap:wrap}
+  .sm15-tab{border:1px solid #dbe3ed;background:#fff;color:#475569;border-radius:9px;padding:8px 12px;font-size:11px;font-weight:800;cursor:pointer}
+  .sm15-tab.active{background:#142e4d;border-color:#142e4d;color:#fff}
+  .sm15-table-wrap{width:100%;overflow:hidden;border:1px solid #e2e8f0;border-radius:12px}
+  .sm15-table{width:100%;min-width:0;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:10px}
+  .sm15-table th,.sm15-table td{text-align:center;vertical-align:middle;padding:9px 5px;border-bottom:1px solid #eef2f7;overflow-wrap:anywhere}
+  .sm15-table th{background:#f5f8fc;color:#475569;font-weight:800;white-space:normal;overflow-wrap:anywhere}
+  .sm15-table td{color:#334155;line-height:1.45}
+  .sm15-table tr:last-child td{border-bottom:0}
+  .sm15-row{cursor:pointer;transition:background .15s ease}
+  .sm15-row:hover{background:#f3f8ff}
+  .sm15-row:focus-visible{outline:2px solid #2563a6;outline-offset:-2px}
+  .sm15-name{font-weight:800;color:#142e4d}
+  .sm15-sub{display:block;font-size:10px;color:#94a3b8;margin-top:3px}
+  .sm15-mobile-list{display:none}
+  .sm15-mobile-card{border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:13px;margin-bottom:9px;cursor:pointer}
+  .sm15-mobile-card:active{transform:scale(.995)}
+  .sm15-mobile-card strong{display:block;color:#142e4d;font-size:13px}
+  .sm15-mobile-meta{font-size:11px;color:#64748b;line-height:1.6;margin-top:5px}
+  .sm15-mobile-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .sm15-pill{display:inline-flex;align-items:center;border-radius:999px;padding:4px 8px;font-size:10px;font-weight:800;background:#f1f5f9;color:#475569;white-space:nowrap}
+  .sm15-pill.close{background:#eaf8f0;color:#166534}.sm15-pill.continue{background:#eaf2ff;color:#1d4ed8}.sm15-pill.hold{background:#fff7e6;color:#a16207}.sm15-pill.cancel{background:#fff0f0;color:#b91c1c}
+  .sm15-cert{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:800;border-radius:99px;padding:4px 8px;background:#f1f5f9;color:#64748b}
+  .sm15-cert.yes{background:#eaf8f0;color:#166534}
+  .sm15-empty{padding:28px 14px;text-align:center;color:#64748b;font-size:12px}
+  .sm15-pager{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;color:#64748b;font-size:11px}
+  .sm15-pager-actions{display:flex;gap:6px}
+  .sm15-section-title{grid-column:1/-1;padding:10px 0 3px;margin-top:5px;border-bottom:1px solid #e2e8f0;color:#142e4d;font-size:12px;font-weight:900}
+  .sm15-modal{width:min(1040px,100%)}
+  .sm15-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 15px}
+  .sm15-field{min-width:0;display:flex;flex-direction:column;gap:5px}
+  .sm15-field label{font-size:11px;font-weight:800;color:#475569}
+  .sm15-field input,.sm15-field select{width:100%;min-width:0}
+  .sm15-field-full{grid-column:1/-1}
+  .sm15-readonly{background:#f8fafc!important;color:#64748b!important}
+  .sm15-multi{border:1px solid #dbe3ed;border-radius:10px;padding:9px;background:#fbfdff;max-height:200px;overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .sm15-choice{display:flex;align-items:flex-start;gap:7px;padding:6px;border:1px solid #edf1f5;border-radius:8px;background:#fff;font-size:10px;line-height:1.35;color:#475569}
+  .sm15-choice input{width:auto;min-width:auto;margin:1px 0 0}
+  .sm15-final{padding:10px;border:1px solid #dbeafe;background:#f3f8ff;border-radius:9px;color:#1e40af;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+  .sm15-cert-panel{border:1px solid #e2e8f0;border-radius:11px;padding:12px;background:#fbfdff;display:flex;flex-direction:column;gap:8px}
+  .sm15-cert-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid #eef2f7;font-size:11px}
+  .sm15-cert-row:last-child{border-bottom:0}
+  .sm15-cert-row strong{color:#334155;overflow-wrap:anywhere}
+  .sm15-history{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:7px}
+  .sm15-history li{padding:8px;border:1px solid #edf1f5;border-radius:9px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:10px}
+  .sm15-preview-frame{width:100%;height:min(68vh,680px);border:1px solid #dbe3ed;border-radius:10px;background:#f8fafc}
+  .sm15-modal-footer{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;width:100%}
+  .sm15-warning{padding:12px;border:1px solid #f5d58a;background:#fffbeb;color:#854d0e;border-radius:10px;font-size:12px;line-height:1.55}
+  @media(max-width:1050px){.sm15-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:1050px){.sm15-table-wrap{display:none}.sm15-mobile-list{display:block}}
+  @media(max-width:767px){.sm15-chart-grid{grid-template-columns:1fr}.sm15-form-grid{grid-template-columns:1fr}.sm15-field-full,.sm15-section-title{grid-column:1}.sm15-multi{grid-template-columns:1fr}.sm15-kpi-value{font-size:23px}.sm15-pager{align-items:flex-start}}
+</style>
+<script>
+/* G-TCMS Sub Menu 15. Modul monitoring Moving; sumber data transaksi tetap Sub Menu 14. */
+Object.assign(PAGE_TITLES, {
+  v2_monitor_simper_moving: ['Monitoring SIMPER Moving', 'Dashboard pemantauan progres, evaluasi, administrasi, dan dokumen SIMPER Moving.']
+});
+
+appState.sm15 = {
+  tab: 'active', search: '', page: 1, archivePage: 1, pageSize: 25,
+  filters: { year:'', jobsite:'', section:'', movingType:'', pic:'', remarks:'', status:'', certificate:'' },
+  bootstrap: null, filterOptions: {sections:[],years:[]}, busy: false, searchTimer: null, pendingSave: null
+};
+
+function sm15El(id) { return document.getElementById(id); }
+function sm15Value(v) { return esc(v === null || v === undefined || v === '' ? '—' : v); }
+function sm15Opt(items, selected, placeholder) {
+  return (placeholder ? `<option value="">${esc(placeholder)}</option>` : '') + (items || []).map(function (item) {
+    var value = typeof item === 'object' ? item.value : item;
+    var label = typeof item === 'object' ? item.label : item;
+    return `<option value="${esc(value)}" ${String(value) === String(selected || '') ? 'selected' : ''}>${esc(label)}</option>`;
+  }).join('');
+}
+function sm15Pill(status) {
+  var key = String(status || '').toLowerCase();
+  return `<span class="sm15-pill ${['close','continue','hold','cancel'].includes(key) ? key : ''}">${sm15Value(status)}</span>`;
+}
+function sm15Cert(status) {
+  var yes = String(status || '') === 'Sudah Memiliki';
+  return `<span class="sm15-cert ${yes ? 'yes' : ''}"><i data-lucide="${yes ? 'file-check-2' : 'file-question'}"></i>${yes ? 'Sudah Memiliki' : 'Belum Memiliki'}</span>`;
+}
+function sm15Stat(label, value, note, icon) {
+  return `<div class="sm15-kpi"><span class="sm15-kpi-label"><i data-lucide="${icon}" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px"></i>${esc(label)}</span><div class="sm15-kpi-value">${fmtNumber(value)}</div><div class="sm15-kpi-note">${esc(note || '')}</div></div>`;
+}
+function sm15Bars(data, emptyText) {
+  var entries = Object.entries(data || {}).sort(function (a,b) { return b[1]-a[1]; }).slice(0,9);
+  if (!entries.length) return `<div class="sm15-empty">${esc(emptyText || 'Belum ada data.')}</div>`;
+  var max = Math.max(1, ...entries.map(function (x) { return Number(x[1]) || 0; }));
+  return `<div class="sm15-bars">${entries.map(function (entry) {
+    var width = Math.max(1, Number(entry[1]) / max * 100);
+    return `<div class="sm15-bar-row"><div class="sm15-bar-label" title="${esc(entry[0])}">${esc(entry[0])}</div><div class="sm15-bar-track"><div class="sm15-bar-fill" style="width:${width}%"></div></div><div class="sm15-bar-value">${fmtNumber(entry[1])}</div></div>`;
+  }).join('')}</div>`;
+}
+function sm15RenderOverview(o) {
+  o = o || {};
+  var total = Number(o.total || 0), cert = Number(o.certificate || 0), noCert = Number(o.noCertificate || 0);
+  var certTotal = cert + noCert;
+  var certPercent = certTotal ? Math.round(cert / certTotal * 100) : 0;
+  var missingPercent = certTotal ? Math.round(noCert / certTotal * 100) : 0;
+  return `<section class="sm15-page">
+    <div class="sm15-kpi-grid">
+      ${sm15Stat('Total Pengajuan',o.total,'Seluruh record Moving aktif','users')}
+      ${sm15Stat('Continue',o.continue,'Masih dalam proses','clock-3')}
+      ${sm15Stat('Close',o.close,'Selesai / reassessment','check-circle-2')}
+      ${sm15Stat('Hold / Cancel',Number(o.hold||0)+Number(o.cancel||0),`${fmtNumber(o.hold)} Hold · ${fmtNumber(o.cancel)} Cancel`,'pause-circle')}
+    </div>
+    <div class="sm15-chart-grid">
+      <div class="sm15-chart-card"><h3>Distribusi Remarks</h3>${sm15Bars(o.byRemarks,'Belum ada tahapan proses.')}</div>
+      <div class="sm15-chart-card"><h3>Pengajuan berdasarkan Type Moving</h3>${sm15Bars(o.byMovingType,'Belum ada data Type Moving.')}</div>
+      <div class="sm15-chart-card"><h3>Pengajuan berdasarkan Jobsite</h3>${sm15Bars(o.byJobsite,'Belum ada data Jobsite.')}</div>
+      <div class="sm15-chart-card"><h3>Pengajuan berdasarkan PIC</h3>${sm15Bars(o.byPic,'Belum ada data PIC.')}</div>
+      <div class="sm15-chart-card"><h3>Distribusi Section</h3>${sm15Bars(o.bySection,'Belum ada data Section.')}</div>
+      <div class="sm15-chart-card"><h3>Distribusi Tahun Pengajuan</h3>${sm15Bars(o.byYear,'Belum ada data Tahun.')}</div>
+      <div class="sm15-chart-card"><h3>Kelengkapan Sertifikat</h3>
+        <div class="sm15-cert-summary">
+          <div><div class="sm15-cert-line"><span>Sudah Memiliki</span><strong>${fmtNumber(cert)}</strong></div><div class="sm15-cert-track"><div class="sm15-cert-fill" style="width:${certPercent}%"></div></div><small class="sm15-sub">${certPercent}% dari total record</small></div>
+          <div><div class="sm15-cert-line"><span>Belum Memiliki</span><strong>${fmtNumber(noCert)}</strong></div><div class="sm15-cert-track"><div class="sm15-cert-fill missing" style="width:${missingPercent}%"></div></div><small class="sm15-sub">${missingPercent}% dari total record</small></div>
+        </div>
+      </div>
+    </div>
+  </section>`;
+}
+function sm15FilterUi() {
+  var s = appState.sm15, b = s.bootstrap || {}, sections = s.filterOptions.sections || [], years = s.filterOptions.years && s.filterOptions.years.length ? s.filterOptions.years : b.years || [];
+  var f = s.filters;
+  return `<div class="sm15-toolbar">
+    <div class="sm15-filter" style="flex:2 1 220px"><label for="sm15Search">Pencarian</label><input id="sm15Search" class="field-control" type="search" placeholder="NIK, nama, ID pendaftar, versatility..." value="${esc(s.search)}"></div>
+    <div class="sm15-filter"><label for="sm15Year">Tahun</label><select id="sm15Year" class="field-select">${sm15Opt(years,f.year,'Semua Tahun')}</select></div>
+    <div class="sm15-filter"><label for="sm15Jobsite">Jobsite</label><select id="sm15Jobsite" class="field-select">${sm15Opt(b.jobsites,f.jobsite,'Semua Jobsite')}</select></div>
+    <div class="sm15-filter"><label for="sm15Section">Section</label><select id="sm15Section" class="field-select">${sm15Opt(sections,f.section,'Semua Section')}</select></div>
+    <div class="sm15-filter"><label for="sm15TypeMoving">Type Moving</label><select id="sm15TypeMoving" class="field-select">${sm15Opt(b.movingTypes,f.movingType,'Semua Type')}</select></div>
+    <div class="sm15-filter"><label for="sm15Pic">PIC</label><select id="sm15Pic" class="field-select">${sm15Opt(b.pics,f.pic,'Semua PIC')}</select></div>
+    <div class="sm15-filter"><label for="sm15Remarks">Remarks</label><select id="sm15Remarks" class="field-select">${sm15Opt(b.remarks,f.remarks,'Semua Remarks')}</select></div>
+    <div class="sm15-filter"><label for="sm15Status">Status</label><select id="sm15Status" class="field-select">${sm15Opt(b.statuses,f.status,'Semua Status')}</select></div>
+    <div class="sm15-filter"><label for="sm15Certificate">Sertifikat</label><select id="sm15Certificate" class="field-select">${sm15Opt([{value:'yes',label:'Sudah Memiliki'},{value:'no',label:'Belum Memiliki'}],f.certificate,'Semua')}</select></div>
+    <button type="button" class="btn btn-outline btn-small" data-sm15-action="reset-filters"><i data-lucide="rotate-ccw"></i> Reset</button>
+  </div>`;
+}
+function sm15RenderTable(rows, archiveMode) {
+  if (!rows || !rows.length) return `<div class="sm15-empty"><i data-lucide="inbox" style="width:26px;height:26px;display:block;margin:0 auto 8px"></i><strong>Tidak ada data SIMPER Moving</strong><div>Data yang sesuai dengan pencarian atau filter belum ditemukan.</div></div>`;
+  var tableRows = rows.map(function (r) {
+    return `<tr class="sm15-row" tabindex="0" role="button" aria-label="Buka detail ${esc(r.Nama)}" data-sm15-open="${esc(r['ID Pendaftar'])}" data-sm15-archive="${archiveMode ? '1' : '0'}">
+      <td><strong>${sm15Value(r['ID Pendaftar'])}</strong><span class="sm15-sub">${sm15Value(r.NIK)}</span></td>
+      <td class="sm15-name">${sm15Value(r.Nama)}<span class="sm15-sub">${sm15Value(r.Position)}</span></td>
+      <td>${sm15Value(r.Jobsite)}</td><td>${sm15Value(r.Section)}</td><td>${sm15Value(r['Type Moving'])}</td>
+      <td>${sm15Value(Array.isArray(r.Versatility) ? r.Versatility.join(', ') : r.Versatility)}</td>
+      <td>${sm15Value(r.Tahun)}</td><td>${sm15Value(r.PIC)}</td><td>${sm15Value(r.Remarks)}</td><td>${sm15Pill(r.Status)}</td><td>${sm15Cert(r.Sertifikat)}</td>
+    </tr>`;
+  }).join('');
+  var mobile = rows.map(function (r) {
+    return `<article class="sm15-mobile-card" tabindex="0" role="button" data-sm15-open="${esc(r['ID Pendaftar'])}" data-sm15-archive="${archiveMode ? '1' : '0'}">
+      <strong>${sm15Value(r.Nama)}</strong><div class="sm15-mobile-meta">${sm15Value(r['ID Pendaftar'])} · ${sm15Value(r.NIK)}<br>${sm15Value(r.Position)} · ${sm15Value(r.Jobsite)}<br>Section: ${sm15Value(r.Section)} · ${sm15Value(r['Type Moving'])}<br>Versatility: ${sm15Value(Array.isArray(r.Versatility) ? r.Versatility.join(', ') : r.Versatility)}<br>Tahun: ${sm15Value(r.Tahun)} · PIC: ${sm15Value(r.PIC)}<br>Remarks: ${sm15Value(r.Remarks)}</div><div class="sm15-mobile-tags">${sm15Pill(r.Status)}${sm15Cert(r.Sertifikat)}</div>
+    </article>`;
+  }).join('');
+  return `<div class="sm15-table-wrap"><table class="sm15-table"><thead><tr><th>ID Pendaftar / NIK</th><th>Nama / Position</th><th>Jobsite</th><th>Section</th><th>Type Moving</th><th>Versatility</th><th>Tahun</th><th>PIC</th><th>Remarks</th><th>Status</th><th>Sertifikat</th></tr></thead><tbody>${tableRows}</tbody></table></div><div class="sm15-mobile-list">${mobile}</div>`;
+}
+function sm15SourceNotice(diagnostics) {
+  if (!diagnostics || appState.sm15.tab !== 'active') return '';
+  var total = Number(diagnostics.totalRecords || 0);
+  var moving = Number(diagnostics.movingRecords || 0);
+  if (total > 0 && moving > 0) return '';
+  var message = !diagnostics.hasTypeColumn
+    ? 'Kolom Type Simper tidak ditemukan pada header sheet sumber. Periksa apakah header database Sub Menu 14 sudah sesuai.'
+    : total === 0
+      ? 'Sheet sumber pendaftaran SIMPER ditemukan, tetapi belum ada record yang tersimpan.'
+      : 'Data ditemukan pada sheet sumber, tetapi belum ada nilai Type Simper yang dikenali sebagai Moving.';
+  var types = Object.entries(diagnostics.typeCounts || {}).map(function (entry) {
+    return esc(entry[0]) + ': ' + fmtNumber(entry[1]);
+  }).join(' · ') || 'Belum ada nilai Type Simper.';
+  var related = (diagnostics.relatedSheetsWithData || []).map(function (item) {
+    return esc(item.name) + ' (' + fmtNumber(item.records) + ' data)';
+  }).join(', ');
+  return `<div class="sm15-warning" style="margin-bottom:12px"><strong><i data-lucide="alert-triangle" style="width:14px;height:14px;vertical-align:-3px"></i> Pemeriksaan sumber data</strong><br>${esc(message)}<br><small>Spreadsheet: ${esc(diagnostics.spreadsheetName || '—')} · Sheet: ${esc(diagnostics.sheetName || '—')} · Total record: ${fmtNumber(total)} · Record Moving dikenali: ${fmtNumber(moving)}</small><br><small>Kolom Type Simper tersedia: ${diagnostics.hasTypeColumn ? 'Ya' : 'Tidak'} · Distribusi Type Simper: ${types}</small>${related ? `<br><small>Tab terkait lain yang memiliki data: ${related}. Periksa apakah data pendaftaran tersimpan pada tab yang berbeda.</small>` : ''}</div>`;
+}
+
+function sm15RenderPager(result, archiveMode) {
+  if (!result || result.total <= result.pageSize) return `<div class="sm15-pager"><span>${fmtNumber(result ? result.total : 0)} data</span></div>`;
+  var action = archiveMode ? 'archive-page' : 'page';
+  return `<div class="sm15-pager"><span>Menampilkan ${(result.page-1)*result.pageSize+1}–${Math.min(result.page*result.pageSize,result.total)} dari ${fmtNumber(result.total)} data</span><div class="sm15-pager-actions"><button class="btn btn-outline btn-small" data-sm15-action="${action}" data-page="${Math.max(1,result.page-1)}" ${result.page<=1?'disabled':''}>Sebelumnya</button><span class="pill">${result.page}/${result.pageCount}</span><button class="btn btn-outline btn-small" data-sm15-action="${action}" data-page="${Math.min(result.pageCount,result.page+1)}" ${result.page>=result.pageCount?'disabled':''}>Berikutnya</button></div></div>`;
+}
+async function renderSimperMovingMonitoring() {
+  var s = appState.sm15;
+  var focusedSearch = document.activeElement && document.activeElement.id === 'sm15Search';
+  var searchSelectionStart = focusedSearch && typeof document.activeElement.selectionStart === 'number' ? document.activeElement.selectionStart : null;
+  var searchSelectionEnd = focusedSearch && typeof document.activeElement.selectionEnd === 'number' ? document.activeElement.selectionEnd : null;
+  if (!s.bootstrap) s.bootstrap = await apiCall('getSimperMovingMonitorBootstrap');
+  var filters = Object.assign({},s.filters,{search:s.search,page:s.tab==='active'?s.page:s.archivePage,pageSize:s.pageSize});
+  var result = s.tab === 'active'
+    ? await apiCall('listSimperMovingMonitorRecords',filters)
+    : await apiCall('listSimperMovingMonitorArchive',filters);
+  s.filterOptions = result.filterOptions || s.filterOptions;
+  var overview = result.overview || {};
+  var body = `<div class="sm15-page">
+    ${s.tab === 'active' ? sm15SourceNotice(result.sourceDiagnostics) : ''}
+    ${s.tab === 'active' ? sm15RenderOverview(overview) : ''}
+    <div class="card section-card"><div class="section-head"><div><h2>${s.tab==='archive'?'Arsip SIMPER Moving':'Daftar Monitoring SIMPER Moving'}</h2><p>${s.tab==='archive'?'Record arsip dapat dibuka untuk ditinjau dan dipulihkan.':'Klik salah satu record untuk membuka detail, memperbarui proses, nilai, Remarks, dan sertifikat.'}</p></div><div class="sm15-tabs"><button type="button" class="sm15-tab ${s.tab==='active'?'active':''}" data-sm15-action="tab-active">Data Aktif</button><button type="button" class="sm15-tab ${s.tab==='archive'?'active':''}" data-sm15-action="tab-archive">Arsip</button></div></div>
+      <div class="section-body">${sm15FilterUi()}${sm15RenderTable(result.rows || [],s.tab==='archive')}${sm15RenderPager(result,s.tab==='archive')}</div>
+    </div>
+  </div>`;
+  document.getElementById('pageContent').innerHTML = v2PageToolbar('Monitoring SIMPER Moving',PAGE_TITLES.v2_monitor_simper_moving[1],`<button class="btn btn-outline" data-sm15-action="refresh"><i data-lucide="refresh-cw"></i> Refresh</button>`) + body;
+  sm15BindPage();
+  refreshIcons();
+  if (focusedSearch) {
+    var searchInput = sm15El('sm15Search');
+    if (searchInput) {
+      searchInput.focus();
+      if (searchSelectionStart !== null && searchSelectionEnd !== null && searchInput.setSelectionRange) {
+        try { searchInput.setSelectionRange(searchSelectionStart, searchSelectionEnd); } catch (ignored) {}
+      }
+    }
+  }
+}
+function sm15CurrentFiltersFromUi() {
+  var s = appState.sm15;
+  s.filters = {
+    year: sm15El('sm15Year')?.value || '', jobsite: sm15El('sm15Jobsite')?.value || '',
+    section: sm15El('sm15Section')?.value || '', movingType: sm15El('sm15TypeMoving')?.value || '',
+    pic: sm15El('sm15Pic')?.value || '', remarks: sm15El('sm15Remarks')?.value || '',
+    status: sm15El('sm15Status')?.value || '', certificate: sm15El('sm15Certificate')?.value || ''
+  };
+}
+function sm15BindPage() {
+  var s = appState.sm15;
+  sm15El('sm15Search')?.addEventListener('input',function (e) {
+    clearTimeout(s.searchTimer);
+    s.searchTimer = setTimeout(async function () { s.search = e.target.value; if (s.tab === 'active') s.page = 1; else s.archivePage = 1; await renderSimperMovingMonitoring(); },260);
+  });
+  ['sm15Year','sm15Jobsite','sm15Section','sm15TypeMoving','sm15Pic','sm15Remarks','sm15Status','sm15Certificate'].forEach(function (id) {
+    sm15El(id)?.addEventListener('change',async function () { sm15CurrentFiltersFromUi(); s.page = 1; s.archivePage = 1; await renderSimperMovingMonitoring(); });
+  });
+  document.querySelectorAll('[data-sm15-open]').forEach(function (el) {
+    el.addEventListener('click',function () { sm15OpenRecord(el.dataset.sm15Open,el.dataset.sm15Archive==='1'); });
+    el.addEventListener('keydown',function (e) { if (e.key==='Enter' || e.key===' ') { e.preventDefault(); sm15OpenRecord(el.dataset.sm15Open,el.dataset.sm15Archive==='1'); } });
+  });
+  document.querySelectorAll('[data-sm15-action]').forEach(function (el) {
+    el.addEventListener('click',async function () {
+      var a = el.dataset.sm15Action;
+      if (a==='refresh') { await renderSimperMovingMonitoring(); return; }
+      if (a==='tab-active') { s.tab='active'; s.page=1; await renderSimperMovingMonitoring(); return; }
+      if (a==='tab-archive') { s.tab='archive'; s.archivePage=1; await renderSimperMovingMonitoring(); return; }
+      if (a==='reset-filters') { s.search=''; s.filters={year:'',jobsite:'',section:'',movingType:'',pic:'',remarks:'',status:'',certificate:''}; s.page=1; s.archivePage=1; await renderSimperMovingMonitoring(); return; }
+      if (a==='page') { s.page=Number(el.dataset.page||1); await renderSimperMovingMonitoring(); return; }
+      if (a==='archive-page') { s.archivePage=Number(el.dataset.page||1); await renderSimperMovingMonitoring(); return; }
+    });
+  });
+}
+function sm15Field(label,name,value,type,extra) {
+  return `<div class="sm15-field"><label for="${name}">${esc(label)}</label><input id="${name}" name="${name}" class="field-control" type="${type||'text'}" value="${esc(value===null||value===undefined?'':value)}" ${extra||''}></div>`;
+}
+function sm15SelectField(label,name,items,selected,placeholder,extra) {
+  return `<div class="sm15-field"><label for="${name}">${esc(label)}</label><select id="${name}" name="${name}" class="field-select" ${extra||''}>${sm15Opt(items,selected,placeholder||'Pilih')}</select></div>`;
+}
+function sm15MultiField(id,label,items,selected,allowNone,disabled) {
+  var values = Array.isArray(selected) ? selected : [];
+  var disabledAttr = disabled ? 'disabled' : '';
+  var list = (allowNone ? ['-'].concat(items||[]) : (items||[])).map(function (item) {
+    var checked = values.indexOf(item)>=0 ? 'checked' : '';
+    return `<label class="sm15-choice"><input type="checkbox" data-sm15-multi="${id}" value="${esc(item)}" ${checked} ${disabledAttr}><span>${item==='-'?'— Tidak ada —':esc(item)}</span></label>`;
+  }).join('');
+  return `<div class="sm15-field sm15-field-full"><label>${esc(label)}</label><div class="sm15-multi">${list}</div></div>`;
+}
+function sm15ReadMulti(id) {
+  return Array.from(document.querySelectorAll(`[data-sm15-multi="${id}"]:checked`)).map(function (el) { return el.value; });
+}
+function sm15FinalPreview() {
+  var merged = Array.from(new Set(sm15ReadMulti('current').filter(function(x){return x!=='-';}).concat(sm15ReadMulti('requested'))));
+  var el = sm15El('sm15FinalVersatility');
+  if (el) el.textContent = merged.length ? merged.join(' | ') : 'Final Versatility akan terbentuk otomatis.';
+}
+function sm15StatusForRemarks(remarks) {
+  if (remarks==='Complate' || remarks==="Re'assesment") return 'Close';
+  if (remarks==='Hold') return 'Hold';
+  if (remarks==='Cancel') return 'Cancel';
+  return 'Continue';
+}
+function sm15UpdateStatus() {
+  var el=sm15El('sm15EditStatus'),remarks=sm15El('sm15EditRemarks');
+  if(el&&remarks)el.value=sm15StatusForRemarks(remarks.value);
+}
+function sm15UpdateAutoRemarks() {
+  var remarks=sm15El('sm15EditRemarks');
+  if(!remarks || !['Waiting Tes Teori','Tes Teori','Tes Praktek Internal','Tes Praktek GAM'].includes(remarks.value)) { sm15UpdateStatus(); return; }
+  var theory=sm15El('sm15EditTheoryDate')?.value||'';
+  var gpe=sm15El('sm15EditGpeDate')?.value||'';
+  var gam=sm15El('sm15EditGamDate')?.value||'';
+  remarks.value=gam?'Tes Praktek GAM':gpe?'Tes Praktek Internal':theory?'Tes Teori':'Waiting Tes Teori';
+  sm15UpdateStatus();
+}
+function sm15FormatScoreInput(el) {
+  if (!el || !String(el.value||'').trim()) return;
+  var value=Number(String(el.value).trim().replace(',','.'));
+  if (Number.isFinite(value) && value>=0 && value<=100) el.value=value.toFixed(2).replace('.',',');
+}
+function sm15CertificatePanel(record, archiveMode) {
+  var c=record.certificate||{}, history=Array.isArray(c.history)?c.history:[];
+  var current=c.fileId ? `<div class="sm15-cert-row"><div><strong>${esc(c.fileName||'Sertifikat Aktif')}</strong><div class="sm15-sub">${esc(c.mimeType||'')}</div></div><button type="button" class="btn btn-outline btn-small" data-sm15-modal-action="preview-current" data-id="${esc(record['ID Pendaftar'])}" data-archive="${archiveMode?'1':'0'}">Preview</button></div>` : `<div class="sm15-empty">Belum ada sertifikat yang diunggah.</div>`;
+  var historyHtml=history.length?`<div><strong class="sm15-sub" style="font-size:11px">Riwayat penggantian sertifikat</strong><ul class="sm15-history">${history.map(function(h,i){return `<li><span><strong>${esc(h.fileName||'Sertifikat sebelumnya')}</strong><br><small>${esc(h.replacedAt||'')}</small></span><button type="button" class="btn btn-outline btn-small" data-sm15-modal-action="preview-history" data-index="${i}" data-id="${esc(record['ID Pendaftar'])}" data-archive="${archiveMode?'1':'0'}">Preview</button></li>`;}).join('')}</ul></div>`:'';
+  return `<div class="sm15-cert-panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong style="font-size:12px;color:#142e4d">Dokumen Sertifikat</strong>${sm15Cert(c.status)}</div>${current}${historyHtml}${archiveMode?'':`<div class="sm15-field"><label for="sm15CertificateFile">Unggah / Ganti Sertifikat (PDF, JPG, JPEG, PNG · maks. 8 MB)</label><input id="sm15CertificateFile" class="field-control" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"><small class="sm15-sub">File lama tetap tersimpan sebagai riwayat ketika sertifikat diganti.</small></div>`}</div>`;
+}
+function sm15EditModalHtml(record, archiveMode) {
+  var b=appState.sm15.bootstrap||{}, editable=!archiveMode;
+  var years=b.years||[];
+  var remarks=b.remarks||[];
+  var readonly='readonly';
+  return `<form id="sm15EditForm"><div class="sm15-form-grid">
+    <div class="sm15-section-title">Identitas Karyawan</div>
+    ${sm15Field('ID Pendaftar','sm15EditId',record['ID Pendaftar'],'text',readonly)}
+    ${sm15Field('NIK','sm15EditNik',record.NIK,'text',readonly)}
+    ${sm15Field('Nama','sm15EditName',record.Nama,'text',readonly)}
+    ${sm15Field('Position','sm15EditPosition',record.Position,'text',editable?'':'readonly')}
+    ${sm15Field('Departemen','sm15EditDepartment',record.Departemen,'text',readonly)}
+    ${sm15Field('Section','sm15EditSection',record.Section,'text',editable?'':'readonly')}
+    ${sm15SelectField('Jobsite','sm15EditJobsite',b.jobsites||[],record.Jobsite,'Pilih Jobsite',editable?'':'disabled')}
+    <div class="sm15-section-title">Pengajuan SIMPER Moving</div>
+    ${sm15SelectField('Type Moving','sm15EditTypeMoving',b.movingTypes||[],record['Type Moving'],'Pilih Type Moving',editable?'':'disabled')}
+    ${sm15SelectField('PIC','sm15EditPic',b.pics||[],record.PIC,'Pilih PIC',editable?'':'disabled')}
+    ${sm15SelectField('Tahun','sm15EditYear',years,record.Tahun,'Pilih Tahun',editable?'':'disabled')}
+    ${sm15MultiField('requested','Versatility yang Diajukan',b.versatility||[],record.Versatility||[],false,!editable)}
+    ${sm15MultiField('current','Versatility Saat Ini',b.versatility||[],record['Versatility Saat Ini']||['-'],true,!editable)}
+    <div class="sm15-field sm15-field-full"><label>Final Versatility (otomatis)</label><div id="sm15FinalVersatility" class="sm15-final">${esc((record['Final Versatility']||[]).join(' | ')||'—')}</div></div>
+    <div class="sm15-section-title">Hasil Evaluasi</div>
+    ${sm15Field('Tanggal Teori','sm15EditTheoryDate',record['Tanggal Teori'],'date',editable?'':'disabled')}
+    ${sm15Field('Avr. Nilai Teori (0–100)','sm15EditTheoryScore',String(record['Avr. Nilai Teori']||'').replace('.',','),'text',`inputmode="decimal" maxlength="6" ${editable?'':'disabled'} placeholder="85,50"`)}
+    ${sm15Field('Tanggal Tes Praktek GPE','sm15EditGpeDate',record['Tanggal Tes Praktek GPE'],'date',editable?'':'disabled')}
+    ${sm15Field('Avr. Nilai Praktek GPE (0–100)','sm15EditGpeScore',String(record['Avr. Nilai Praktek GPE']||'').replace('.',','),'text',`inputmode="decimal" maxlength="6" ${editable?'':'disabled'} placeholder="90,00"`)}
+    ${sm15Field('Tanggal Praktek GAM','sm15EditGamDate',record['Tanggal Praktek GAM'],'date',editable?'':'disabled')}
+    ${sm15Field('Avr. Nilai Praktek GAM (0–100)','sm15EditGamScore',String(record['Avr. Nilai Praktek GAM']||'').replace('.',','),'text',`inputmode="decimal" maxlength="6" ${editable?'':'disabled'} placeholder="88,50"`)}
+    <div class="sm15-section-title">Progress dan Sertifikat</div>
+    ${sm15SelectField('Remarks','sm15EditRemarks',remarks,record.Remarks,'Pilih Remarks',editable?'':'disabled')}
+    ${sm15Field('Status (otomatis)','sm15EditStatus',record.Status,'text',readonly)}
+    <div class="sm15-field sm15-field-full">${sm15CertificatePanel(record,archiveMode)}</div>
+  </div></form>`;
+}
+async function sm15OpenRecord(id, archiveMode) {
+  try {
+    var record=await apiCall('getSimperMovingMonitorRecord',id,!!archiveMode);
+    var footer=archiveMode
+      ? `<div class="sm15-modal-footer"><button type="button" class="btn btn-outline" data-action="close-modal">Tutup</button><button type="button" class="btn btn-primary" data-sm15-modal-action="restore" data-id="${esc(id)}">Pulihkan Data</button></div>`
+      : `<div class="sm15-modal-footer"><button type="button" class="btn btn-danger" data-sm15-modal-action="archive" data-id="${esc(id)}">Arsipkan</button><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-outline" data-action="close-modal">Batal</button><button type="submit" form="sm15EditForm" class="btn btn-primary">Simpan Perubahan</button></div></div>`;
+    showModal((archiveMode?'Arsip SIMPER Moving · ':'Detail SIMPER Moving · ')+id,sm15EditModalHtml(record,!!archiveMode),footer);
+    document.querySelector('#modalHost .modal')?.classList.add('sm15-modal');
+    sm15BindModal(record,!!archiveMode);
+  } catch(err) { toast(err.message||String(err),'error'); }
+}
+function sm15BindModal(record, archiveMode) {
+  if (archiveMode) {
+    // Sertifikat arsip tetap dapat dipreview; tidak ada field perubahan.
+    sm15BindCertificateButtons();
+    document.querySelector('[data-sm15-modal-action="restore"]')?.addEventListener('click',async function(){
+      if(!confirm('Pulihkan record '+record['ID Pendaftar']+' ke daftar aktif?'))return;
+      try{var res=await apiCall('restoreSimperMovingMonitorRecord',record['ID Pendaftar']);toast(res.message);closeModal();await renderSimperMovingMonitoring();}catch(e){toast(e.message||String(e),'error');}
+    });
+    return;
+  }
+  ['requested','current'].forEach(function(id){document.querySelectorAll(`[data-sm15-multi="${id}"]`).forEach(function(cb){cb.addEventListener('change',function(){
+    if(id==='current'){
+      var all=Array.from(document.querySelectorAll('[data-sm15-multi="current"]'));
+      if(cb.value==='-'&&cb.checked)all.forEach(function(x){if(x!==cb)x.checked=false;});
+      else if(cb.checked){var none=all.find(function(x){return x.value==='-';});if(none)none.checked=false;}
+    }
+    sm15FinalPreview();
+  });});});
+  ['sm15EditTheoryDate','sm15EditGpeDate','sm15EditGamDate'].forEach(function(id){sm15El(id)?.addEventListener('change',sm15UpdateAutoRemarks);});
+  ['sm15EditRemarks'].forEach(function(id){sm15El(id)?.addEventListener('change',sm15UpdateStatus);});
+  ['sm15EditTheoryScore','sm15EditGpeScore','sm15EditGamScore'].forEach(function(id){sm15El(id)?.addEventListener('blur',function(e){sm15FormatScoreInput(e.target);});});
+  sm15El('sm15EditForm')?.addEventListener('submit',async function(e){e.preventDefault();await sm15SubmitEdit(record['ID Pendaftar'],false);});
+  sm15BindCertificateButtons();
+  document.querySelector('[data-sm15-modal-action="archive"]')?.addEventListener('click',async function(){
+    if(!confirm('Arsipkan pengajuan '+record['ID Pendaftar']+'? Data dapat dipulihkan melalui tab Arsip.'))return;
+    try{var result=await apiCall('archiveSimperMovingMonitorRecord',record['ID Pendaftar']);toast(result.message);closeModal();await renderSimperMovingMonitoring();}catch(err){toast(err.message||String(err),'error');}
+  });
+}
+function sm15BindCertificateButtons() {
+  document.querySelectorAll('[data-sm15-modal-action="preview-current"],[data-sm15-modal-action="preview-history"]').forEach(function(btn){
+    btn.addEventListener('click',async function(){
+      try{
+        var index=btn.dataset.sm15ModalAction==='preview-history'?Number(btn.dataset.index):-1;
+        var file=await apiCall('getSimperMovingMonitorCertificate',btn.dataset.id,index,btn.dataset.archive==='1');
+        var safeId=String(file.fileId||'').replace(/[^A-Za-z0-9_-]/g,'');
+        if(!safeId)throw new Error('Referensi file sertifikat tidak valid.');
+        var url='https://drive.google.com/file/d/'+safeId+'/preview';
+        var body=`<div style="margin-bottom:9px;font-size:12px;color:#475569"><strong>${esc(file.fileName)}</strong>${file.replacedAt?` · diganti ${esc(file.replacedAt)}`:''}</div><iframe class="sm15-preview-frame" src="${url}" title="Preview sertifikat" loading="lazy" allow="autoplay"></iframe><div style="margin-top:9px"><a class="btn btn-outline btn-small" href="https://drive.google.com/file/d/${safeId}/view" target="_blank" rel="noopener">Buka di Google Drive</a></div>`;
+        showModal('Preview Sertifikat · '+btn.dataset.id,body,`<button class="btn btn-outline" data-action="close-modal">Tutup Preview</button>`);
+        document.querySelector('#modalHost .modal')?.classList.add('sm15-modal');
+      }catch(err){toast(err.message||String(err),'error');}
+    });
+  });
+}
+function sm15FileToDataUrl(file) {
+  return new Promise(function(resolve,reject){var reader=new FileReader();reader.onload=function(){resolve(String(reader.result||''));};reader.onerror=function(){reject(new Error('File sertifikat gagal dibaca.'));};reader.readAsDataURL(file);});
+}
+function sm15BuildPayload(id) {
+  var current=sm15ReadMulti('current');
+  if(!current.length)current=['-'];
+  return {
+    id:id,typeSimper:'Moving',nik:sm15El('sm15EditNik').value,position:sm15El('sm15EditPosition').value,
+    section:sm15El('sm15EditSection').value,jobsite:sm15El('sm15EditJobsite').value,
+    typeMoving:sm15El('sm15EditTypeMoving').value,pic:sm15El('sm15EditPic').value,year:sm15El('sm15EditYear').value,
+    versatility:sm15ReadMulti('requested'),versatilityCurrent:current,
+    tanggalTeori:sm15El('sm15EditTheoryDate').value,nilaiTeori:sm15El('sm15EditTheoryScore').value,
+    tanggalTesPraktekGpe:sm15El('sm15EditGpeDate').value,nilaiPraktekGpe:sm15El('sm15EditGpeScore').value,
+    tanggalPraktekGam:sm15El('sm15EditGamDate').value,nilaiPraktekGam:sm15El('sm15EditGamScore').value,
+    remarks:sm15El('sm15EditRemarks').value
+  };
+}
+function sm15ValidatePayload(p) {
+  if(!p.jobsite)return 'Pilih Jobsite.';
+  if(!p.typeMoving)return 'Pilih Type Moving.';
+  if(!p.pic)return 'Pilih PIC.';
+  if(!p.year)return 'Pilih Tahun.';
+  if(!p.versatility.length)return 'Pilih minimal satu Versatility yang diajukan.';
+  var scores=[p.nilaiTeori,p.nilaiPraktekGpe,p.nilaiPraktekGam];
+  for(var i=0;i<scores.length;i++){
+    if(String(scores[i]||'').trim()==='')continue;
+    var normalized=String(scores[i]).trim().replace(',','.');
+    if(!/^\d{1,3}(?:\.\d{1,2})?$/.test(normalized)||Number(normalized)<0||Number(normalized)>100)return 'Nilai harus 0–100 dengan maksimal dua desimal.';
+  }
+  return '';
+}
+async function sm15SubmitEdit(id, allowDuplicates) {
+  var s=appState.sm15;
+  if(s.busy)return;
+  var payload=sm15BuildPayload(id),validation=sm15ValidatePayload(payload);
+  if(validation){toast(validation,'warning');return;}
+  var file=sm15El('sm15CertificateFile')?.files?.[0]||null;
+  if(file){
+    var ext=file.name.toLowerCase().split('.').pop();
+    if(!['pdf','jpg','jpeg','png'].includes(ext)){toast('Format sertifikat hanya PDF, JPG, JPEG, atau PNG.','error');return;}
+    if(file.size>8*1024*1024){toast('Ukuran sertifikat maksimal 8 MB.','error');return;}
+  }
+  payload.allowDuplicates=!!allowDuplicates;
+  s.busy=true;
+  try{
+    var result=await apiCall('updateSimperMovingMonitorRecord',id,payload);
+    if(result&&result.needsConfirmation){
+      s.pendingSave={id:id,payload:payload,file:file};
+      var warningList=(result.warnings||[]).map(function(w){return `<li>${esc(w)}</li>`;}).join('');
+      closeModal();
+      showModal('Peringatan Pengajuan Serupa',`<div class="sm15-warning">Sistem menemukan data Versatility/unit yang sama atau pernah diajukan. Periksa kembali sebelum melanjutkan.<ul>${warningList}</ul></div>`,`<button class="btn btn-outline" data-sm15-modal-action="duplicate-cancel">Cancel</button><button class="btn btn-primary" data-sm15-modal-action="duplicate-continue">Lanjutkan</button>`);
+      document.querySelector('[data-sm15-modal-action="duplicate-cancel"]')?.addEventListener('click',function(){s.pendingSave=null;closeModal();sm15OpenRecord(id,false);});
+      document.querySelector('[data-sm15-modal-action="duplicate-continue"]')?.addEventListener('click',async function(){
+        var pending=s.pendingSave;s.pendingSave=null;closeModal();if(pending){pending.payload.allowDuplicates=true;await sm15SaveConfirmed(pending);}
+      });
+      return;
+    }
+    if(!result||!result.success)throw new Error(result&&result.message?result.message:'Perubahan belum berhasil disimpan.');
+    var certificateUploadError = '';
+    if(file){
+      try { var dataUrl=await sm15FileToDataUrl(file); await apiCall('uploadSimperMovingCertificate',{id:result.id||id,fileName:file.name,mimeType:file.type,base64:dataUrl}); }
+      catch(uploadErr) { certificateUploadError = uploadErr.message || String(uploadErr); }
+    }
+    toast(certificateUploadError ? 'Data berhasil disimpan, tetapi upload sertifikat gagal: ' + certificateUploadError : (result.message||'Perubahan monitoring berhasil disimpan.'), certificateUploadError ? 'warning' : 'success');
+    closeModal();await renderSimperMovingMonitoring();
+  }catch(err){toast(err.message||String(err),'error');}
+  finally{s.busy=false;}
+}
+async function sm15SaveConfirmed(pending) {
+  var s=appState.sm15;s.busy=true;
+  try{
+    var result=await apiCall('updateSimperMovingMonitorRecord',pending.id,pending.payload);
+    if(!result||!result.success)throw new Error(result&&result.message?result.message:'Perubahan belum berhasil disimpan.');
+    var certificateUploadError = '';
+    if(pending.file){
+      try { var dataUrl=await sm15FileToDataUrl(pending.file); await apiCall('uploadSimperMovingCertificate',{id:result.id||pending.id,fileName:pending.file.name,mimeType:pending.file.type,base64:dataUrl}); }
+      catch(uploadErr) { certificateUploadError = uploadErr.message || String(uploadErr); }
+    }
+    toast(certificateUploadError ? 'Data berhasil disimpan, tetapi upload sertifikat gagal: ' + certificateUploadError : (result.message||'Perubahan monitoring berhasil disimpan.'), certificateUploadError ? 'warning' : 'success');
+    await renderSimperMovingMonitoring();
+  }catch(err){toast(err.message||String(err),'error');}
+  finally{s.busy=false;}
+}
+</script>

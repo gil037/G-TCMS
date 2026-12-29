@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142E4D">
+  <title>G-TCMS | Assessment Induksi / Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{--navy:#142E4D;--blue:#2563A6;--gold:#E6A52E;--bg:#F3F6FA;--text:#31465d;--muted:#74859a;--line:#e3eaf1;--green:#15925d;--red:#c84d4d}
+    *{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#edf3f9,#f8fafc 55%,#eef3f8);font-family:Inter,Arial,sans-serif;color:var(--text);min-height:100vh;padding:22px 14px 34px}
+    .self-shell{width:min(100%,620px);margin:0 auto}.self-brand{display:flex;align-items:center;justify-content:center;gap:24px;margin:5px 0 20px;padding:14px}.self-brand img{max-width:112px;max-height:64px;object-fit:contain}.self-brand .separator{height:40px;width:1px;background:#d6e0ea}
+    .self-card{background:#fff;border:1px solid #e2eaf2;border-radius:22px;box-shadow:0 15px 42px rgba(20,46,77,.09);overflow:hidden}.self-head{padding:22px 24px 18px;background:linear-gradient(120deg,#142E4D,#1e4a75);color:#fff}.self-head .eyebrow{font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#c4d5e6}.self-head h1{font-size:22px;line-height:1.25;margin:7px 0 5px}.self-head p{font-size:12px;line-height:1.55;color:#d8e4ef;margin:0}.self-body{padding:22px 24px 24px}.field{margin-bottom:16px}.field label{display:block;font-size:11px;color:#51657b;font-weight:750;margin-bottom:7px}.control{display:block;width:100%;min-height:46px;padding:11px 13px;border:1px solid #d9e3ec;border-radius:11px;background:#fff;color:#324a62;font:500 13px Inter,Arial,sans-serif;outline:none}.control:focus{border-color:#7da4cc;box-shadow:0 0 0 3px rgba(37,99,166,.11)}.help{font-size:10px;color:#8998a9;margin-top:6px;line-height:1.45}.suggestions{position:relative}.suggestion-list{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:20;max-height:230px;overflow:auto;background:#fff;border:1px solid #dce6ef;border-radius:12px;box-shadow:0 14px 32px rgba(20,46,77,.15)}.suggestion{display:block;width:100%;padding:11px 13px;border:0;border-bottom:1px solid #eef2f6;background:#fff;text-align:left;color:var(--text);font:inherit;cursor:pointer}.suggestion:last-child{border-bottom:0}.suggestion:hover{background:#f4f8fc}.suggestion strong{display:block;font-size:12px}.suggestion small{display:block;margin-top:3px;color:#8493a4;font-size:10px}.selected-employee{display:none;padding:12px 13px;border:1px solid #d8e8f6;border-radius:11px;background:#f3f8fd;margin-top:9px}.selected-employee.show{display:block}.selected-employee strong{display:block;color:var(--navy);font-size:13px}.selected-employee span{display:block;color:#75869a;font-size:10px;margin-top:4px}.selected-actions{display:flex;justify-content:flex-end;margin-top:8px}.text-button{border:0;background:transparent;color:var(--blue);font-size:10px;font-weight:800;padding:4px;cursor:pointer}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.photo-box{border:1px dashed #b8c9da;border-radius:13px;padding:14px;background:#f8fbfe}.photo-preview{display:none;width:100%;max-height:260px;object-fit:contain;border-radius:9px;margin-top:10px;background:#edf2f7}.photo-preview.show{display:block}.btn{width:100%;min-height:48px;border:0;border-radius:11px;background:linear-gradient(110deg,#2563A6,#1b4e7e);color:#fff;font:750 13px Inter,Arial,sans-serif;box-shadow:0 7px 16px rgba(37,99,166,.18);cursor:pointer;transition:.15s}.btn:hover{filter:brightness(1.04);transform:translateY(-1px)}.btn:disabled{opacity:.55;cursor:wait;transform:none}.note{font-size:10px;color:#8b99a9;text-align:center;margin-top:14px;line-height:1.5}.alert{display:none;border-radius:11px;padding:12px 13px;margin-bottom:15px;font-size:11px;line-height:1.5}.alert.show{display:block}.alert.error{background:#fff0f0;border:1px solid #f1d0d0;color:#a33f3f}.alert.success{background:#eef9f3;border:1px solid #cfe8d9;color:#167b50}.loading{padding:36px 20px;text-align:center;color:#74869a;font-size:12px}.spinner{width:24px;height:24px;border:3px solid #e2eaf2;border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}@keyframes spin{to{transform:rotate(360deg)}}.invalid{text-align:center;padding:34px 24px}.invalid strong{display:block;color:var(--navy);font-size:17px;margin-bottom:8px}.invalid p{font-size:12px;color:#7b8b9d;line-height:1.6}
+    @media(max-width:520px){body{padding:10px 10px 24px}.self-brand{margin:2px 0 11px;gap:16px}.self-brand img{max-width:88px;max-height:52px}.self-card{border-radius:17px}.self-head{padding:19px 18px 16px}.self-head h1{font-size:19px}.self-body{padding:18px 17px 21px}.form-grid{grid-template-columns:1fr}}
+
+.self-shell{width:min(100%,620px);margin:0 auto;padding-bottom:calc(24px + env(safe-area-inset-bottom));}.self-card{width:100%;overflow:hidden;box-shadow:0 16px 45px rgba(18,43,68,.12);}.self-body{padding:clamp(16px,4vw,28px)}.control{min-height:48px;font-size:16px}.btn{min-height:50px;font-size:15px;touch-action:manipulation}.photo-source-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:12px}.photo-source-button{min-height:48px;border:1px solid #d8e3ef;border-radius:12px;background:#f5f9fd;color:#173a5b;font-size:13px;font-weight:750}.photo-source-button:active{transform:scale(.98);background:#eaf2fa}.photo-file-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.photo-preview{width:100%;max-height:300px;object-fit:contain;background:#f5f8fb;border-radius:12px}
+@media(max-width:520px){body{min-height:100dvh;padding:0;background:#f2f6fa}.self-shell{width:100%;min-height:100dvh;padding:calc(8px + env(safe-area-inset-top)) 10px calc(92px + env(safe-area-inset-bottom))}.self-brand{margin:6px 0 12px;justify-content:center;gap:14px}.self-brand img{max-width:90px;max-height:48px}.self-card{border-radius:20px;border:1px solid #e1e9f1;min-height:calc(100dvh - 90px)}.self-head{padding:20px 18px 16px}.self-head h1{font-size:20px}.self-head p{font-size:12px;line-height:1.5}.self-body{padding:18px 16px 20px}.form-grid{grid-template-columns:1fr;gap:0}.field{margin-bottom:17px}.control{width:100%;min-height:50px;border-radius:12px;font-size:16px}.suggestion{min-height:52px;padding:12px}.suggestion small{white-space:normal}.selected-employee{padding:12px;border-radius:12px}.photo-source-actions{grid-template-columns:1fr 1fr}.photo-source-button{min-height:52px;font-size:12px}.photo-preview{max-height:38vh}#simulatorSubmitButton{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;width:100%;box-shadow:0 8px 22px rgba(21,55,84,.22)}.note{padding:12px 14px;font-size:11px}}@media(max-width:360px){.photo-source-actions{grid-template-columns:1fr}.self-brand img{max-width:80px}}
+  
+    .step-indicator{display:flex;gap:8px;margin:0 0 18px}.step-indicator span{flex:1;padding:9px;border-radius:10px;background:#f0f4f8;text-align:center;font-size:10px;font-weight:800;color:#8a98a8}.step-indicator span.active{background:#eaf3fc;color:#1d5a91;border:1px solid #cbdff0}.step-indicator span.done{background:#edf8f2;color:#18784e}
+    .question-bank-info{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 14px;background:#f4f8fc;border:1px solid #dfe9f2;border-radius:12px;margin-bottom:14px}.question-bank-info strong{font-size:12px;color:#1b4367}.question-bank-info span{font-size:10px;color:#71849a}
+    .question-card{border:1px solid #e2eaf2;border-radius:14px;padding:15px;margin:0 0 13px;background:#fff}.question-number{display:inline-flex;padding:5px 8px;border-radius:7px;background:#edf4fb;color:#2563a6;font-size:9px;font-weight:850;margin-bottom:9px}.question-card h3{font-size:13px;line-height:1.6;color:#273f57;margin:0 0 12px;font-weight:700}.answer-option{display:flex;align-items:flex-start;gap:9px;padding:10px 11px;border:1px solid #e5ebf1;border-radius:10px;margin-top:7px;cursor:pointer;background:#fbfcfe}.answer-option:has(input:checked){border-color:#78a3ca;background:#eff6fd}.answer-option input{flex:0 0 auto;width:17px;height:17px;margin:1px 0 0;accent-color:#2563a6}.answer-option b{flex:0 0 18px;font-size:11px;color:#2563a6}.answer-option span{font-size:11px;line-height:1.45;color:#53677d}.quiz-actions{display:flex;gap:10px;margin-top:16px}.quiz-actions .btn{flex:1}.btn-secondary{background:#edf2f7;color:#445d75;box-shadow:none;border:1px solid #dde6ef}.assessment-result{padding:18px;border:1px solid #dce8f2;border-radius:16px;background:linear-gradient(140deg,#f8fbfe,#edf5fc);text-align:center}.assessment-score{font-size:42px;line-height:1.2;font-weight:850;color:#173f63;margin:7px 0}.assessment-result h2{font-size:17px;color:#173f63;margin:3px}.assessment-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}.assessment-stat{padding:12px 6px;background:#fff;border:1px solid #e2eaf1;border-radius:11px}.assessment-stat strong{display:block;font-size:18px;color:#183f62}.assessment-stat span{display:block;font-size:9px;color:#8391a1;margin-top:3px}.assessment-status{display:inline-flex;padding:7px 12px;border-radius:999px;background:#e8f5ee;color:#16734a;font-size:10px;font-weight:850;margin-top:8px}.assessment-status.fail{background:#fff1ed;color:#bd4c32}.assessment-status.neutral{background:#eaf2fa;color:#315e83}.quiz-progress{font-size:10px;color:#77899c;margin:10px 0 14px}.quiz-empty{padding:22px;text-align:center;border:1px dashed #d5e0ea;border-radius:12px;color:#718399;font-size:11px}
+    @media(max-width:520px){.self-shell{width:100%;padding:calc(8px + env(safe-area-inset-top)) 10px calc(24px + env(safe-area-inset-bottom))}.self-card{border-radius:20px}.self-head{padding:20px 18px 16px}.self-head h1{font-size:20px}.self-body{padding:18px 16px 20px}.form-grid{grid-template-columns:1fr}.control{min-height:50px;font-size:16px}.question-card{padding:13px}.answer-option{padding:11px}.quiz-actions{flex-direction:column}.assessment-stats{gap:6px}.assessment-stat{padding:10px 4px}}
+
+/* Responsive refresh: layout benar-benar mengikuti viewport perangkat */
+html,body{width:100%;max-width:100%;overflow-x:hidden;min-width:0}
+body{min-height:100vh;min-height:100dvh;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+.self-shell{width:min(100%,700px);max-width:100%;min-width:0}
+.self-brand{max-width:100%;flex-wrap:wrap}
+.self-card,.self-head,.self-body,#profileStep,#quizStep,#resultStep{min-width:0;max-width:100%}
+.field,.form-grid>div,.question-card,.question-bank-info,.assessment-result{min-width:0}
+.control,select.control,input.control{width:100%;max-width:100%;min-width:0;min-height:50px;font-size:16px;}
+.photo-box{min-width:0}.photo-preview{max-width:100%;height:auto}
+.quiz-progress-meter{padding:13px 14px;margin:0 0 14px;border:1px solid #dce7f1;border-radius:13px;background:#f7fafd}
+.quiz-progress-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#687d92;font-size:11px;font-weight:650}
+.quiz-progress-meta strong{color:#173e63;font-size:12px;font-variant-numeric:tabular-nums}
+.quiz-progress-track{height:8px;margin-top:9px;overflow:hidden;border-radius:999px;background:#e4ecf4}
+.quiz-progress-fill{display:block;width:0;height:100%;border-radius:999px;background:linear-gradient(90deg,#2563a6,#1b8d73);transition:width .2s ease}
+.question-card{padding:clamp(13px,3.5vw,18px)}
+.answer-option{min-width:0;min-height:46px;align-items:center}
+.answer-option span{min-width:0;overflow-wrap:anywhere}
+.quiz-actions{display:grid;grid-template-columns:1fr 1.35fr}
+.quiz-actions .btn{min-width:0}
+@media(max-width:600px){
+  html,body{min-height:100dvh}
+  body{padding:0;background:#f2f6fa}
+  .self-shell{width:100%;min-height:100dvh;padding:calc(8px + env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+  .self-brand{gap:12px;margin:3px 0 10px;padding:8px}
+  .self-brand img{max-width:min(38vw,94px);max-height:48px}
+  .self-brand .separator{height:34px}
+  .self-card{width:100%;min-height:calc(100dvh - 80px);border-radius:18px}
+  .self-head{padding:18px 16px 15px}
+  .self-head h1{font-size:clamp(18px,5vw,21px)}
+  .self-head p{font-size:12px}
+  .self-body{padding:16px 14px calc(18px + env(safe-area-inset-bottom))}
+  .form-grid{grid-template-columns:minmax(0,1fr);gap:0}
+  .field{margin-bottom:15px}
+  .control{min-height:52px;padding:12px;border-radius:12px}
+  .suggestion-list{max-height:min(36vh,260px)}
+  .suggestion{padding:13px;min-height:54px}
+  .photo-source-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .photo-source-button{min-width:0;min-height:52px;font-size:12px}
+  .photo-preview{max-height:34vh}
+  .question-bank-info{align-items:flex-start;flex-direction:column;gap:5px}
+  .question-card h3{font-size:14px}
+  .answer-option{padding:12px 10px;gap:8px}
+  .answer-option span{font-size:12px;line-height:1.5}
+  .quiz-actions{grid-template-columns:1fr}
+  .quiz-actions .btn{min-height:50px}
+  .assessment-score{font-size:38px}
+  .assessment-stats{gap:6px}
+  .assessment-stat{padding:11px 4px}
+  .assessment-stat strong{font-size:17px}
+  .note{font-size:11px;padding:8px 4px}
+}
+@media(max-width:370px){
+  .self-shell{padding-left:8px;padding-right:8px}
+  .self-head{padding-left:14px;padding-right:14px}
+  .self-body{padding-left:11px;padding-right:11px}
+  .photo-source-actions{grid-template-columns:1fr}
+  .assessment-stats{grid-template-columns:1fr}
+  .step-indicator{gap:5px}
+  .step-indicator span{padding:8px 4px;font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+</style>
+</head>
+<body>
+  <main class="self-shell">
+    <div class="self-brand"><img id="logoTc" alt="Logo Training Center"><div class="separator"></div><img id="logoGpe" alt="Logo GPE"></div>
+    <section class="self-card">
+      <div class="self-head"><div class="eyebrow">GPE TRAINING MANAGEMENT SYSTEM</div><h1 id="formTitle">Assessment Induksi Karyawan</h1><p id="formSubtitle">Pilih identitas karyawan dan tanggal induksi, kemudian kerjakan soal sesuai jabatan.</p><div class="self-build-badge" id="selfBuildBadge" style="display:none">ASSESSMENT INDUKSI · BUILD 25.12.2026 · 04</div></div>
+      <div id="loading" class="loading"><div class="spinner"></div>Memeriksa tautan dan menyiapkan formulir...</div>
+      <div id="invalid" class="invalid" style="display:none"><strong>Tautan tidak tersedia</strong><p id="invalidMessage">Tautan tidak valid atau sudah tidak berlaku. Hubungi Admin Trainer.</p></div>
+      <div id="selfBody" class="self-body" style="display:none">
+        <div id="alert" class="alert" role="status"></div>
+        <div id="profileStep">
+          <div class="step-indicator" id="profileSteps"><span class="active">1. Identitas</span><span>2. Assessment</span><span>3. Hasil</span></div>
+          <div class="field">
+            <label for="employeeSearch">Nama Karyawan <span style="color:#c84d4d">*</span></label>
+            <div class="suggestions"><input id="employeeSearch" class="control" type="search" placeholder="Ketik minimal 2 karakter nama atau NIK" autocomplete="off"><div id="suggestions" class="suggestion-list" hidden></div></div>
+            <div id="selectedEmployee" class="selected-employee"><strong id="selectedName"></strong><span id="selectedMeta"></span><div class="selected-actions"><button class="text-button" type="button" id="changeEmployee">Ganti karyawan</button></div></div>
+            <div class="help">Nama dicari dari Master Data Karyawan pada MP PT.GPE.</div>
+          </div>
+          <div class="form-grid">
+            <div class="field"><label for="employeeNik">NIK</label><input id="employeeNik" class="control" readonly></div>
+            <div class="field"><label for="employeeDepartment">Departemen</label><input id="employeeDepartment" class="control" readonly></div>
+          </div>
+          <div class="field"><label for="employeePosition">Jabatan</label><input id="employeePosition" class="control" readonly></div>
+          <div class="field"><label for="activityDate" id="dateLabel">Tanggal Induksi <span style="color:#c84d4d">*</span></label><input id="activityDate" type="date" class="control" required></div>
+          <div class="field" id="trainerInductionField"><label for="trainerInduction">Nama Trainer Induksi <span style="color:#c84d4d">*</span></label><select id="trainerInduction" class="control" required><option value="">Pilih Trainer Induksi</option></select><div class="help">Pilih Trainer yang melakukan atau mendampingi pelaksanaan induksi.</div></div>
+          <button id="nextInductionButton" class="btn" type="button">Lanjut ke Soal <span aria-hidden="true">→</span></button>
+          <form id="simulatorForm" style="display:none">
+            <div class="field" id="photoField"><label>Foto Simulator <span style="color:#c84d4d">*</span></label><div class="photo-box"><div class="photo-source-actions"><button type="button" class="photo-source-button" id="chooseGallery">Pilih dari Galeri</button><button type="button" class="photo-source-button" id="openCamera">Ambil dari Kamera</button></div><input id="simulatorPhoto" type="file" accept="image/*" class="control photo-file-input"><input id="simulatorCameraPhoto" type="file" accept="image/*" capture="environment" class="control photo-file-input"><div class="help">Foto wajib untuk Self Absensi Simulator. Pilih melalui galeri atau kamera.</div><img id="photoPreview" class="photo-preview" alt="Preview Foto Simulator"></div></div>
+            <button id="simulatorSubmitButton" class="btn" type="submit">Kirim Self Absensi Simulator</button>
+          </form>
+        </div>
+        <section id="quizStep" style="display:none">
+          <div class="step-indicator"><span class="done">1. Identitas</span><span class="active">2. Assessment</span><span>3. Hasil</span></div>
+          <div class="question-bank-info"><strong id="questionBankName">Kelompok Soal</strong><span id="questionBankCount"></span></div>
+          <div id="quizProgress" class="quiz-progress"></div>
+          <div class="quiz-progress-meter" aria-live="polite"><div class="quiz-progress-meta"><span>Progress jawaban</span><strong id="quizAnswersCount">0 / 0</strong></div><div class="quiz-progress-track"><span id="quizAnswersBar" class="quiz-progress-fill"></span></div></div>
+          <div id="questionList"></div>
+          <div class="quiz-actions"><button id="backToProfileButton" class="btn btn-secondary" type="button">Kembali</button><button id="submitAssessmentButton" class="btn" type="button">Kirim Jawaban</button></div>
+          <div class="note">Pastikan seluruh pertanyaan telah dijawab sebelum mengirim assessment.</div>
+        </section>
+        <section id="resultStep" style="display:none">
+          <div class="step-indicator"><span class="done">1. Identitas</span><span class="done">2. Assessment</span><span class="active">3. Hasil</span></div>
+          <div class="assessment-result"><div class="eyebrow">HASIL ASSESSMENT</div><h2 id="resultEmployeeName">Nama Karyawan</h2><div id="assessmentScore" class="assessment-score">0</div><div id="assessmentStatus" class="assessment-status neutral">Assessment Selesai</div><div class="assessment-stats"><div class="assessment-stat"><strong id="resultTotal">0</strong><span>Jumlah Soal</span></div><div class="assessment-stat"><strong id="resultCorrect">0</strong><span>Jawaban Benar</span></div><div class="assessment-stat"><strong id="resultWrong">0</strong><span>Jawaban Salah</span></div></div><p id="resultBank" class="help"></p></div>
+          <div class="note">Hasil assessment telah direkam pada sistem G-TCMS Training Center.</div>
+          <button id="finishAssessmentButton" class="btn" type="button">Selesai</button>
+        </section>
+      </div>
+    </section>
+  </main>
+<script>
+const SELF_TYPE = <?!= JSON.stringify(selfType) ?>;
+const SELF_TOKEN = <?!= JSON.stringify(selfToken) ?>;
+const SELF_BUILD = <?!= JSON.stringify(selfBuild) ?>;
+let SELF_CONFIG=null,selectedEmployee=null,photoDataUrl='',questionSet=null;
+const $=id=>document.getElementById(id);
+function showAlert(message,type){const el=$('alert');el.className='alert show '+type;el.textContent=message;}
+function clearAlert(){const el=$('alert');el.className='alert';el.textContent='';}
+function callServer(name,...args){return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(e=>reject(new Error(e&&e.message?e.message:String(e))))[name](...args));}
+function safe(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function selectEmployee(e){selectedEmployee=e;$('employeeSearch').value=e.name;$('employeeNik').value=e.nik;$('employeeDepartment').value=e.department;$('employeePosition').value=e.position;$('selectedName').textContent=e.name;$('selectedMeta').textContent=e.nik+' · '+e.department+' · '+e.position;$('selectedEmployee').classList.add('show');$('suggestions').hidden=true;clearAlert();}
+async function searchEmployees(){const q=$('employeeSearch').value.trim();selectedEmployee=null;$('selectedEmployee').classList.remove('show');$('employeeNik').value='';$('employeeDepartment').value='';$('employeePosition').value='';if(q.length<2){$('suggestions').hidden=true;return;}try{const rows=await callServer('searchSelfAttendanceEmployees',SELF_TOKEN,SELF_TYPE.toUpperCase(),q);const box=$('suggestions');box.innerHTML=rows.length?rows.map((r,i)=>`<button class="suggestion" type="button" data-index="${i}"><strong>${safe(r.name)}</strong><small>${safe(r.nik)} · ${safe(r.department)} · ${safe(r.position)}</small></button>`).join(''):'<div class="suggestion" style="color:#8795a5;padding:12px">Karyawan tidak ditemukan.</div>';box.hidden=false;box.querySelectorAll('button').forEach((b,i)=>b.addEventListener('click',()=>selectEmployee(rows[i])));}catch(err){showAlert(err.message,'error');}}
+let searchTimer=null;$('employeeSearch').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(searchEmployees,250);});
+$('changeEmployee').addEventListener('click',()=>{$('employeeSearch').value='';selectedEmployee=null;$('selectedEmployee').classList.remove('show');$('employeeNik').value='';$('employeeDepartment').value='';$('employeePosition').value='';$('employeeSearch').focus();clearAlert();});
+document.addEventListener('click',e=>{if(!e.target.closest('.suggestions'))$('suggestions').hidden=true;});
+async function compressPhoto(file){if(!file||!file.type.startsWith('image/'))throw new Error('Pilih berkas gambar yang valid.');if(file.size>12*1024*1024)throw new Error('Ukuran foto asli maksimal 12 MB.');const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Foto tidak dapat dibaca.'));reader.readAsDataURL(file);});const img=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error('Format foto tidak dapat diproses.'));i.src=data;});const max=1600,scale=Math.min(1,max/Math.max(img.width,img.height));const canvas=document.createElement('canvas');canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);let out=canvas.toDataURL('image/jpeg',.82);if(out.length>5*1024*1024)out=canvas.toDataURL('image/jpeg',.68);return out;}
+async function nextToQuestions(){clearAlert();if(!selectedEmployee)return showAlert('Pilih nama karyawan terlebih dahulu.','error');const date=$('activityDate').value;if(!date)return showAlert('Tanggal Induksi wajib diisi.','error');const trainer=$('trainerInduction').value;if(!trainer)return showAlert('Pilih Nama Trainer Induksi terlebih dahulu.','error');const btn=$('nextInductionButton');btn.disabled=true;btn.textContent='Menyiapkan soal...';try{questionSet=await callServer('getSelfInductionQuestionSet',SELF_TOKEN,{nik:selectedEmployee.nik,date:date,trainer:trainer});renderQuestionSet(questionSet);$('profileStep').style.display='none';$('quizStep').style.display='block';window.scrollTo({top:0,behavior:'smooth'});}catch(err){showAlert(err.message,'error');}finally{btn.disabled=false;btn.innerHTML='Lanjut ke Soal <span aria-hidden="true">→</span>';}}
+function renderQuestionSet(data){$('questionBankName').textContent=data.bankName;$('questionBankCount').textContent=data.totalQuestions+' Soal';$('quizProgress').textContent='Karyawan: '+data.employee.name+' · Trainer: '+data.trainer+' · Tanggal: '+data.date+' · Jabatan: '+data.employee.position;$('questionList').innerHTML=data.questions.map((q,i)=>`<article class="question-card"><div class="question-number">SOAL ${i+1} DARI ${data.totalQuestions}</div><h3>${safe(q.question)}</h3><div>${q.options.map(o=>`<label class="answer-option"><input type="radio" name="answer_${q.no}" value="${o.key}"><b>${o.key}.</b><span>${safe(o.text)}</span></label>`).join('')}</div></article>`).join('');updateQuizAnswerProgress_();}
+function updateQuizAnswerProgress_(){const questions=questionSet&&Array.isArray(questionSet.questions)?questionSet.questions:[];const total=questions.length;const answered=questions.filter(q=>document.querySelector(`input[name="answer_${q.no}"]:checked`)).length;const count=$('quizAnswersCount'),bar=$('quizAnswersBar');if(count)count.textContent=answered+' / '+total;if(bar)bar.style.width=(total?Math.round(answered/total*100):0)+'%';}
+$('questionList').addEventListener('change',updateQuizAnswerProgress_);
+function showSimulator(){ $('formTitle').textContent='Self Absensi Simulator';$('formSubtitle').textContent='Pilih nama karyawan, tanggal simulator, dan unggah foto simulator.';$('dateLabel').textContent='Tanggal Simulator *';$('trainerInductionField').style.display='none';$('nextInductionButton').style.display='none';$('simulatorForm').style.display='block';$('photoField').style.display='block';$('profileSteps').style.display='none';}
+if(SELF_TYPE==='simulator')showSimulator();else{document.title='G-TCMS | Assessment Induksi Karyawan';$('formTitle').textContent='Assessment Induksi Karyawan';$('formSubtitle').textContent='Pilih nama karyawan, pastikan identitas dan tanggal benar, kemudian kerjakan soal sesuai jabatan.';$('dateLabel').textContent='Tanggal Induksi *';}
+async function processPhotoFile(file,input){try{photoDataUrl=file?await compressPhoto(file):'';$('photoPreview').src=photoDataUrl;$('photoPreview').classList.toggle('show',!!photoDataUrl);}catch(err){photoDataUrl='';input.value='';showAlert(err.message,'error');}}
+if(SELF_TYPE==='simulator'){$('chooseGallery').addEventListener('click',()=>$('simulatorPhoto').click());$('openCamera').addEventListener('click',()=>$('simulatorCameraPhoto').click());$('simulatorPhoto').addEventListener('change',e=>processPhotoFile(e.target.files[0],e.target));$('simulatorCameraPhoto').addEventListener('change',e=>processPhotoFile(e.target.files[0],e.target));}
+$('nextInductionButton').addEventListener('click',nextToQuestions);
+$('backToProfileButton').addEventListener('click',()=>{$('quizStep').style.display='none';$('profileStep').style.display='block';clearAlert();window.scrollTo({top:0,behavior:'smooth'});});
+$('submitAssessmentButton').addEventListener('click',async()=>{clearAlert();if(!questionSet)return showAlert('Data soal tidak tersedia. Silakan ulangi.','error');const answers=questionSet.questions.map(q=>{const selected=document.querySelector(`input[name="answer_${q.no}"]:checked`);return {no:q.no,answer:selected?selected.value:''};});const missing=answers.find(a=>!a.answer);if(missing){const index=questionSet.questions.findIndex(q=>q.no===missing.no);showAlert('Soal nomor '+(index+1)+' belum dijawab. Lengkapi semua soal sebelum submit.','error');const card=$('questionList').children[index];card?.scrollIntoView({behavior:'smooth',block:'center'});return;}const btn=$('submitAssessmentButton');btn.disabled=true;btn.textContent='Mengirim jawaban...';try{const result=await callServer('submitSelfInductionAssessment',SELF_TOKEN,{nik:selectedEmployee.nik,date:$('activityDate').value,trainer:$('trainerInduction').value,answers:answers});$('quizStep').style.display='none';$('resultStep').style.display='block';$('resultEmployeeName').textContent=selectedEmployee.name;$('assessmentScore').textContent=Number(result.score).toFixed(2);$('assessmentStatus').textContent=result.status;$('assessmentStatus').className='assessment-status '+(result.status==='Tidak Lulus'?'fail':result.status==='Lulus'?'':'neutral');$('resultTotal').textContent=result.totalQuestions;$('resultCorrect').textContent=result.correctAnswers;$('resultWrong').textContent=result.wrongAnswers;$('resultBank').textContent=result.bankName+' · Trainer: '+result.trainer+' · '+$('activityDate').value;window.scrollTo({top:0,behavior:'smooth'});}catch(err){showAlert(err.message,'error');}finally{btn.disabled=false;btn.textContent='Kirim Jawaban';}});
+$('finishAssessmentButton').addEventListener('click',()=>{selectedEmployee=null;questionSet=null;$('resultStep').style.display='none';$('profileStep').style.display='block';$('employeeSearch').value='';$('employeeNik').value='';$('employeeDepartment').value='';$('employeePosition').value='';$('selectedEmployee').classList.remove('show');$('activityDate').value=SELF_CONFIG?SELF_CONFIG.today:'';$('trainerInduction').value='';clearAlert();window.scrollTo({top:0,behavior:'smooth'});});
+$('simulatorForm').addEventListener('submit',async e=>{e.preventDefault();const btn=$('simulatorSubmitButton');if(!selectedEmployee)return showAlert('Pilih nama karyawan terlebih dahulu.','error');const date=$('activityDate').value;if(!date)return showAlert('Tanggal Simulator wajib diisi.','error');if(!photoDataUrl)return showAlert('Foto Simulator wajib diunggah.','error');btn.disabled=true;btn.textContent='Mengirim...';try{const result=await callServer('submitSelfSimulator',SELF_TOKEN,{nik:selectedEmployee.nik,date:date,photoDataUrl:photoDataUrl});showAlert(result.message||'Self Absensi Simulator berhasil disimpan.','success');selectedEmployee=null;photoDataUrl='';$('employeeSearch').value='';$('employeeNik').value='';$('employeeDepartment').value='';$('employeePosition').value='';$('selectedEmployee').classList.remove('show');$('photoPreview').classList.remove('show');$('simulatorPhoto').value='';$('simulatorCameraPhoto').value='';$('activityDate').value=date;}catch(err){showAlert(err.message,'error');}finally{btn.disabled=false;btn.textContent='Kirim Self Absensi Simulator';}});
+(async()=>{try{const cfg=await callServer('getSelfAbsenceConfig',SELF_TOKEN,SELF_TYPE.toUpperCase());$('loading').style.display='none';if(!cfg.valid){$('invalid').style.display='block';$('invalidMessage').textContent=cfg.message||'Tautan tidak valid.';return;}if(SELF_TYPE==='induksi'&&(cfg.pageMode!=='ASSESSMENT'||cfg.pageBuild!==SELF_BUILD)){ $('invalid').style.display='block';$('invalidMessage').textContent='Deployment Self Absensi Induksi belum diperbarui ke Assessment Induksi. Admin harus memperbarui deployment Self Absensi dan GTCMS_SELF_ABSENCE_WEBAPP_URL.';return;}SELF_CONFIG=cfg;$('activityDate').value=cfg.today;$('trainerInduction').innerHTML='<option value="">Pilih Trainer Induksi</option>'+((cfg.trainers||[]).map(name=>'<option value="'+safe(name)+'">'+safe(name)+'</option>').join(''));$('logoTc').src=cfg.logoTc||'';$('logoGpe').src=cfg.logoGpe||'';$('logoTc').style.display=cfg.logoTc?'block':'none';$('logoGpe').style.display=cfg.logoGpe?'block':'none';await Promise.all([$('logoTc'),$('logoGpe')].filter(img=>img&&img.src).map(img=>img.decode?img.decode().catch(()=>{}):Promise.resolve()));$('selfBody').style.display='block';if(SELF_TYPE==='induksi')$('selfBuildBadge').style.display='inline-flex';}catch(err){$('loading').style.display='none';$('invalid').style.display='block';$('invalidMessage').textContent=err.message;}})();
+</script>
+</body>
+</html>

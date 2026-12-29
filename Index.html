@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142E4D">
+  <title>G-TCMS | GPE Training Management System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <?!= include('Styles'); ?>
+</head>
+<body>
+  <div id="appLoading" class="app-loading splash-screen" role="status" aria-live="polite" aria-label="G-TCMS">
+    <main class="splash-content splash-content-bold">
+      <header class="splash-topline">
+        <div class="splash-top-brand"><span class="splash-top-dot"></span> PT GRAHA PRIMA ENERGY <span class="splash-top-divider">/</span> TRAINING CENTER</div>
+        <div class="splash-system-tag">GPE TRAINING MANAGEMENT SYSTEM</div>
+      </header>
+
+      <section class="splash-showcase splash-showcase-bold" aria-label="Identitas G-TCMS">
+        <div class="splash-brand-panel splash-brand-panel-bold">
+          <div class="splash-logo-stage splash-logo-stage-bold">
+            <div class="splash-logo" id="splashLogo"><img id="splashLogoImage" alt="Logo G-TCMS" loading="eager" decoding="async" fetchpriority="high"><span class="splash-logo-fallback">G</span></div>
+          </div>
+          <div class="splash-brand-title">G-TCMS</div>
+          <div class="splash-brand-name">TRAINING MANAGEMENT SYSTEM</div>
+          <div class="splash-brand-accent"><span></span><span></span><span></span></div>
+        </div>
+
+        <div class="splash-message-panel splash-message-panel-bold">
+          <div class="splash-kicker">INTEGRATED TRAINING ECOSYSTEM</div>
+          <div class="splash-hero-row">
+            <div class="splash-copy-bold">
+              <h1 class="splash-headline splash-headline-bold"><span>GOOD</span><span>PERFORMANCE</span><strong>EVERY DAY.</strong></h1>
+              <p class="splash-tagline">Integrated System for Training,<br>Administration &amp; Development</p>
+            </div>
+            <div class="splash-worker splash-worker-bold" aria-hidden="true">
+              <img id="splashMascot" class="splash-mascot" alt="Maskot GPE" loading="eager" decoding="async" fetchpriority="high">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="splash-loading-area splash-loading-area-bold" aria-label="Memuat identitas aplikasi">
+        <div class="splash-loading-status" id="splashStatus">Menyiapkan tampilan G-TCMS...</div>
+        <div class="splash-progress-track" role="progressbar" aria-label="Memuat aset aplikasi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="10" id="splashProgressTrack">
+          <span class="splash-progress-fill" id="splashProgressFill"></span>
+        </div>
+        <span id="splashPercent" class="splash-percent-hidden" aria-hidden="true">10%</span>
+      </section>
+
+      <div id="splashError" class="splash-error" hidden>
+        <div class="splash-error-icon">!</div><div class="splash-error-copy"><strong>Tampilan belum dapat dimuat</strong><span id="splashErrorMessage">Periksa akses aset Google Drive dan koneksi aplikasi.</span></div>
+        <button id="splashRetry" type="button">Coba Lagi</button>
+      </div>
+
+      <footer class="splash-footer"><span>GPE TRAINING MANAGEMENT SYSTEM</span><i></i><span>JOBSITE PT.GAM</span><i></i><span>TRAINING CENTER OPERATION</span></footer>
+    </main>
+  </div>
+  <?!= include('Login'); ?>
+  <div id="app" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar">
+      <div class="brand-area">
+        <button id="brandToggle" class="brand-toggle" type="button" aria-label="Sembunyikan sidebar" aria-expanded="true" title="Klik logo atau judul untuk sembunyikan/tampilkan sidebar">
+          <span id="brandLogo" class="brand-logo"><span>G</span></span>
+          <span class="brand-copy"><strong>G-TCMS</strong><small>Training Management System</small></span>
+          <i class="brand-toggle-icon" data-lucide="panel-left-close" aria-hidden="true"></i>
+        </button>
+        <button id="sidebarClose" class="icon-button sidebar-close" aria-label="Tutup menu"><i data-lucide="x"></i></button>
+      </div>
+      <div class="sidebar-scroll">
+        <div id="sidebarNav" class="sidebar-nav"></div>
+      </div>
+      <div class="sidebar-footer">
+        <div class="footer-pill"><span class="status-dot"></span><span>Version 2.0 · V1 Baseline</span></div>
+        <small>Copyright @ Training Center Dept<br>PT Graha Prima Energy | Jobsite PT.GAM</small>
+      </div>
+    </aside>
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="menuToggle" class="icon-button menu-toggle" aria-label="Buka menu"><i data-lucide="menu"></i></button>
+          <div class="breadcrumb"><span>G-TCMS</span><i data-lucide="chevron-right"></i><strong id="breadcrumbCurrent">Dashboard</strong></div>
+        </div>
+        <div class="topbar-right">
+          <div class="date-chip"><i data-lucide="calendar-days"></i><span id="todayLabel">—</span></div>
+          <div class="user-chip" id="userChip"><div class="user-avatar" id="userAvatar">GT</div><div><strong id="userName">G-TCMS User</strong><small id="userRole">Authenticated</small></div></div>
+          <button class="icon-button" id="logoutButton" type="button" title="Logout" aria-label="Logout"><i data-lucide="log-out"></i></button>
+        </div>
+      </header>
+      <section id="pageContent" class="page-content"></section>
+      <footer class="app-footer">GPE Training Management System <span>•</span> Integrated System for Training, Administration & Development <span>•</span> Created by Gilang Yuda Pratama | Admin Trainer</footer>
+    </main>
+  </div>
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+  <div id="modalHost"></div>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <?!= include('App'); ?>
+  <?!= include('AppV2'); ?>
+  <?!= include('SimperMoving'); ?>
+  <?!= include('MonitorSimperMoving'); ?>
+</body>
+</html>

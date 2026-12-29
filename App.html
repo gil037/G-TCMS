@@ -1,0 +1,1961 @@
+<script>
+const appState = {
+  init: null,
+  page: 'dashboard',
+  employeePage: 1,
+  employeeSearch: '',
+  employeeSortBy: 'Nama Karyawan',
+  employeeSortDir: 'asc',
+  versatilityPage: 1,
+  versatilitySearch: '',
+  versatilitySortBy: 'Nama',
+  versatilitySortDir: 'asc',
+  candidateTab: 'interview',
+  candidateRows: [],
+  orientationTab: 'attendance',
+  orientationDate: '',
+  recruitmentSearch: '',
+  recruitmentProgress: '',
+  recruitmentPage: 1,
+  recruitmentFilters: {},
+  recruitmentSortBy: 'name',
+  recruitmentSortDir: 'asc',
+  trainingParticipants: [],
+  trainingProgramId: '',
+  trainingAttendanceDate: '',
+  trainingSearch: '',
+  trainingFilters: {},
+  trainingRows: [],
+  trainingPage: 1,
+  trainingSortBy: 'Employee Name',
+  trainingSortDir: 'asc',
+  tableCardPages: {}
+};
+
+const PAGE_TITLES = {
+  dashboard: ['Dashboard','Ringkasan aktivitas administrasi dan pengembangan karyawan Training Center.'],
+  employees: ['Master Data Karyawan','Referensi data karyawan yang terhubung dengan tab MP PT.GPE.'],
+  versatility: ['Master Data Versatility','Ringkasan kemampuan dan penguasaan unit karyawan.'],
+  candidates: ['Pendaftaran Calon Karyawan','Pengelolaan proses interview, tes praktik, kartu orientasi, dan refresh.'],
+  orientationAttendance: ['Kehadiran Orientasi','Pencatatan kehadiran harian dan penyelesaian orientasi karyawan baru.'],
+  recruitmentMonitoring: ['Monitoring Rekrutmen','Pemantauan seluruh tahapan kandidat dari interview hingga close orientasi.'],
+  trainingRequest: ['Pengajuan Training','Pembuatan program training dan pendaftaran peserta.'],
+  trainingAttendance: ['Kehadiran Training','Pencatatan kehadiran peserta berdasarkan program training.'],
+  trainingMonitoring: ['Monitoring Training','Pemantauan data peserta, pencapaian, status, dan perkembangan versatility.']
+};
+
+window.GTCMS_AUTH_TOKEN = window.GTCMS_AUTH_TOKEN || '';
+function getStoredAuthToken_() {
+  let token = '';
+  try { token = localStorage.getItem('gtcms-auth-session') || ''; } catch (err) {}
+  if (token) return token;
+  try { token = sessionStorage.getItem('gtcms-auth-session') || ''; } catch (err) {}
+  return token;
+}
+const GTCMS_API_READ_CACHE_TTL_MS = 8000;
+const GTCMS_API_READ_CACHE = new Set([
+  'getDashboardData','getSystemReadiness','listEmployees','getEmployeeDetail','listVersatility',
+  'getCandidateRecords','getCandidateDetail','getCandidateRegistrationOverview','listOrientationAttendance',
+  'getOrientationAttendanceOverview','getOrientationCloseList','getRecruitmentMonitoring','getRecruitmentAnalytics',
+  'listTrainingPrograms','listTrainingRecords','getTrainingMonitoringSummary','getTrainingParticipantsForAttendance',
+  'getMentoringOverview','listMentoringMaster','getMentoringDetail','getMentoringTargetSettings',
+  'getInductionOverview','listInductionRecords','getInductionQuestionBankStatus','getSelfAttendanceLinks',
+  'getSimulatorOverview','listSimulatorRecords','getSimperOverview','listSimperRegistrations','getSimperRatioLv',
+  'listSimperHolders','getSimperReminderStatus','listSimperMovingRegistrations','getSimperMovingRegistration',
+  'listSimperMovingArchive','getSimperMovingMonitorBootstrap','listSimperMovingMonitorRecords',
+  'listSimperMovingMonitorArchive','getSimperMovingMonitorRecord','getSimperMovingMonitorCertificate'
+]);
+const GTCMS_API_RESPONSE_CACHE = new Map();
+let GTCMS_API_CACHE_EPOCH = 0;
+let authActivityTimer_ = null;
+let authHeartbeatInFlight_ = false;
+let lastAuthUserActivityAt_ = 0;
+let lastAuthHeartbeatAt_ = 0;
+const AUTH_HEARTBEAT_INTERVAL_MS_ = 5 * 60 * 1000;
+const AUTH_HEARTBEAT_ACTIVE_WINDOW_MS_ = 90 * 1000;
+const AUTH_ACTIVITY_EVENTS_ = ['pointerdown','pointermove','keydown','input','scroll','touchstart'];
+function recordAuthUserActivity_() { lastAuthUserActivityAt_ = Date.now(); }
+function stopAuthSessionActivityMonitor_() {
+  if (authActivityTimer_) clearInterval(authActivityTimer_);
+  authActivityTimer_ = null;
+  AUTH_ACTIVITY_EVENTS_.forEach(type => document.removeEventListener(type, recordAuthUserActivity_, true));
+  authHeartbeatInFlight_ = false;
+}
+function startAuthSessionActivityMonitor_() {
+  stopAuthSessionActivityMonitor_();
+  recordAuthUserActivity_();
+  lastAuthHeartbeatAt_ = Date.now();
+  AUTH_ACTIVITY_EVENTS_.forEach(type => document.addEventListener(type, recordAuthUserActivity_, {capture:true,passive:true}));
+  authActivityTimer_ = setInterval(async () => {
+    const token = window.GTCMS_AUTH_TOKEN || getStoredAuthToken_();
+    if (!token || authHeartbeatInFlight_) return;
+    const now = Date.now();
+    // Kirim heartbeat hanya jika ada interaksi manusia baru-baru ini. Dengan begitu
+    // halaman yang ditinggalkan tetap idle dan sesi berakhir sekitar 30 menit.
+    if (now - lastAuthUserActivityAt_ > AUTH_HEARTBEAT_ACTIVE_WINDOW_MS_) return;
+    if (now - lastAuthHeartbeatAt_ < AUTH_HEARTBEAT_INTERVAL_MS_) return;
+    authHeartbeatInFlight_ = true;
+    try {
+      await apiCall('pingSession');
+      lastAuthHeartbeatAt_ = Date.now();
+    } catch (err) {
+      // apiCall menangani token kedaluwarsa dan mengembalikan pengguna ke Login.
+    } finally { authHeartbeatInFlight_ = false; }
+  }, 60 * 1000);
+}
+function invalidateApiResponseCache_() { GTCMS_API_CACHE_EPOCH++; GTCMS_API_RESPONSE_CACHE.clear(); }
+function apiCacheKey_(name,args,token) {
+  let serialized='';
+  try { serialized=JSON.stringify(args||[]); } catch(err) { serialized=''; }
+  return [String(token||''),String(name||''),serialized].join('|');
+}
+function apiCall(name, ...args) {
+  const token = window.GTCMS_AUTH_TOKEN || getStoredAuthToken_();
+  const canCache = GTCMS_API_READ_CACHE.has(name);
+  const cacheKey = canCache ? apiCacheKey_(name,args,token) : '';
+  const requestCacheEpoch = GTCMS_API_CACHE_EPOCH;
+  if (canCache) {
+    const cached=GTCMS_API_RESPONSE_CACHE.get(cacheKey);
+    if (cached && cached.expiresAt>Date.now()) return Promise.resolve(cached.value);
+    if (cached) GTCMS_API_RESPONSE_CACHE.delete(cacheKey);
+  } else if (name !== 'pingSession') {
+    // Setiap perintah mutasi membatalkan snapshot pembacaan agar halaman berikutnya
+    // mengambil data terbaru. Heartbeat sesi bukan mutasi data dan tidak mengosongkan cache.
+    invalidateApiResponseCache_();
+  }
+  return new Promise((resolve, reject) => {
+    const runner = google.script.run.withSuccessHandler(result => {
+      if (canCache && requestCacheEpoch === GTCMS_API_CACHE_EPOCH) {
+        GTCMS_API_RESPONSE_CACHE.set(cacheKey,{value:result,expiresAt:Date.now()+GTCMS_API_READ_CACHE_TTL_MS});
+        if (GTCMS_API_RESPONSE_CACHE.size>80) {
+          const first=GTCMS_API_RESPONSE_CACHE.keys().next().value;
+          GTCMS_API_RESPONSE_CACHE.delete(first);
+        }
+      }
+      resolve(result);
+    }).withFailureHandler(err => {
+      const message = err && err.message ? err.message : String(err);
+      if (/Sesi Login (tidak ditemukan|telah berakhir|tidak valid)|Sesi autentikasi tidak tersedia/i.test(message)) {
+        handleExpiredLoginSession_(message);
+      }
+      reject(new Error(message));
+    });
+    if (typeof runner.dispatchApi !== 'function') return reject(new Error('Dispatcher autentikasi tidak ditemukan. Perbarui Auth.gs.'));
+    runner.dispatchApi(name, args, token);
+  });
+}
+function handleExpiredLoginSession_(message) {
+  if (typeof loginClearToken_ === 'function') loginClearToken_();
+  const appShell = document.getElementById('app');
+  if (appShell) appShell.classList.add('hidden');
+  if (typeof loginSetPasswordChangeMode_ === 'function') loginSetPasswordChangeMode_(false);
+  if (typeof loginShowScreen_ === 'function') loginShowScreen_(true);
+  if (typeof loginSetError_ === 'function') loginSetError_(message || 'Sesi Login berakhir. Silakan masuk kembali.');
+  if (typeof loginStartSlideshow_ === 'function') loginStartSlideshow_();
+}
+function callPublicApi_(name, ...args) {
+  return new Promise((resolve, reject) => {
+    const runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(err => reject(new Error(err && err.message ? err.message : String(err))));
+    if (typeof runner[name] !== 'function') return reject(new Error('Fungsi publik tidak ditemukan: ' + name));
+    runner[name](...args);
+  });
+}
+
+function esc(value) {
+  return String(value === null || value === undefined ? '' : value)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function fmtNumber(value) { return Number(value || 0).toLocaleString('id-ID'); }
+function today() { return appState.init ? appState.init.today : new Date().toISOString().slice(0,10); }
+function dateLabel(value) {
+  if (!value) return '—';
+  const p = String(value).slice(0,10).split('-');
+  return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : value;
+}
+function optionsHtml(values, selected, placeholder) {
+  const list = (values || []).map(v => {
+    const value = typeof v === 'object' ? v.value : v;
+    const label = typeof v === 'object' ? v.label : v;
+    return `<option value="${esc(value)}" ${String(value) === String(selected || '') ? 'selected' : ''}>${esc(label)}</option>`;
+  }).join('');
+  return `${placeholder ? `<option value="">${esc(placeholder)}</option>` : ''}${list}`;
+}
+function selectedValues(select) { return Array.from(select.selectedOptions).map(o => o.value); }
+function toast(message, type='success') {
+  const host = document.getElementById('toastHost');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-circle' : (type === 'warning' ? 'alert-triangle' : 'check-circle-2')}"></i><span>${esc(message)}</span>`;
+  host.appendChild(el); refreshIcons();
+  setTimeout(() => el.remove(), 4200);
+}
+function refreshIcons() { if (window.lucide && window.lucide.createIcons) window.lucide.createIcons(); }
+function setPageLoading(message='Memuat data...') {
+  document.getElementById('pageContent').innerHTML = `<div class="page-heading"><div><div class="eyebrow">Training Center</div><h1>${esc(PAGE_TITLES[appState.page]?.[0] || 'G-TCMS')}</h1><p>${esc(message)}</p></div></div><div class="grid grid-4"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div><div class="card section-card skeleton" style="height:270px"></div>`;
+}
+function pageHeading(page=appState.page, action='') {
+  const info = PAGE_TITLES[page] || ['G-TCMS',''];
+  const sourceHint = page === 'employees' ? ` Sumber MP PT.GPE; perubahan eksternal diperbarui otomatis dengan cache maksimum ${fmtNumber(appState.init?.sourceCacheTtlSeconds || 45)} detik.`
+    : page === 'versatility' ? ` Sumber Versatility Karyawan; perubahan eksternal diperbarui otomatis dengan cache maksimum ${fmtNumber(appState.init?.sourceCacheTtlSeconds || 45)} detik.` : '';
+  return `<div class="page-heading"><div><div class="eyebrow">Training Center · PT.GAM</div><h1>${esc(info[0])}</h1><p>${esc(info[1] + sourceHint)}</p></div>${action ? `<div class="heading-actions">${action}</div>` : ''}</div>`;
+}
+function dashboardClientNumber_(value) {
+  if (value === null || value === undefined || String(value).trim() === '') return null;
+  const n=Number(String(value).trim().replace(',','.'));
+  return Number.isFinite(n)?n:null;
+}
+function metricCard(label, value, icon, note='', color='') {
+  return `<div class="card metric-card ${color}"><div class="metric-top"><span class="metric-label">${esc(label)}</span><span class="metric-icon"><i data-lucide="${icon}"></i></span></div><div class="metric-value">${esc(fmtNumber(value))}</div><div class="metric-note">${esc(note)}</div></div>`;
+}
+function renderBars(data, limit=8) {
+  const entries = Object.entries(data || {}).sort((a,b) => b[1]-a[1]).slice(0,limit);
+  if (!entries.length) return `<div class="empty-state"><i data-lucide="chart-no-axes-column"></i><strong>Belum ada data</strong><span>Grafik akan terisi setelah transaksi dicatat.</span></div>`;
+  const max = Math.max(1, ...entries.map(x => Number(x[1]) || 0));
+  return `<div class="bar-list">${entries.map(([label,value]) => `<div class="bar-row"><div class="bar-label" title="${esc(label)}">${esc(label)}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.max(1,(Number(value)/max)*100)}%"></div></div><div class="bar-value">${fmtNumber(value)}</div></div>`).join('')}</div>`;
+}
+function renderTrendBars(data, limit=14) {
+  const entries = Object.entries(data || {}).sort((a,b) => a[0].localeCompare(b[0], 'id', {numeric:true})).slice(-limit);
+  if (!entries.length) return `<div class="empty-state"><i data-lucide="chart-no-axes-column"></i><strong>Belum ada data</strong><span>Grafik tren akan terisi setelah transaksi dicatat.</span></div>`;
+  const max = Math.max(1, ...entries.map(x => Number(x[1]) || 0));
+  return `<div class="bar-list trend-bar-list">${entries.map(([label,value]) => `<div class="bar-row"><div class="bar-label" title="${esc(label)}">${esc(label)}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.max(1,(Number(value)/max)*100)}%"></div></div><div class="bar-value">${fmtNumber(value)}</div></div>`).join('')}</div>`;
+}
+function recruitmentProgressPill(row) {
+  if (row && (row.progress === 'Orientasi' || row.progress === 'Orientasi Hari ke-X')) {
+    const day = Number(row.orientationDay || 0);
+    return `<span class="pill warning" title="Jumlah tanggal unik dengan status Hadir">Orientasi Hari ke-${fmtNumber(day)}</span>`;
+  }
+  return statusPill(row ? row.progress : 'Belum Diisi');
+}
+function statusPill(status) {
+  const s = String(status || 'Belum Diisi');
+  const key = s.trim().toLocaleUpperCase('id-ID');
+  const cls = ['HADIR','LULUS','CLOSE','COMPLETED','TERBIT KARTU ORIENTASI','AKTIF'].includes(key) ? 'success' :
+    ['HOLD','IJIN','SAKIT','BELUM ABSEN','CONTINUE'].includes(key) ? 'warning' :
+    ['ALPA','TIDAK LULUS','CANCEL','NON AKTIF'].includes(key) ? 'danger' : 'neutral';
+  return `<span class="pill ${cls}">${esc(s)}</span>`;
+}
+function tableColumnMeta(header) {
+  const label = String(header.label || '').trim().toLowerCase();
+  let kind = 'text', weight = 14, align = 'left';
+  if (/^(no\.?|nomor)$/.test(label)) { kind='number'; weight=5; align='center'; }
+  else if (label === 'action' || label === 'aksi') { kind='action'; weight=9; align='center'; }
+  else if (label.includes('nik') || label.includes('employee id') || label.includes('id kandidat')) { kind='code'; weight=15; align='left'; }
+  else if (label.includes('nama') || label.includes('karyawan') || label.includes('kandidat')) { kind='name'; weight=22; align='left'; }
+  else if (label.includes('departemen')) { kind='department'; weight=14; align='left'; }
+  else if (label.includes('jabatan') || label.includes('posisi')) { kind='position'; weight=17; align='left'; }
+  else if (label.includes('versatility')) { kind='versatility'; weight=20; align='left'; }
+  else if (label.includes('progress')) { kind='progress'; weight=19; align='left'; }
+  else if (label.includes('status') || label.includes('hasil') || label.includes('kehadiran')) { kind='status'; weight=13; align='center'; }
+  else if (label.includes('tanggal') || label.includes('date') || label.includes('periode')) { kind='date'; weight=13; align='center'; }
+  else if (label.includes('jam')) { kind='time'; weight=10; align='center'; }
+  else if (label.includes('hari ke')) { kind='number'; weight=9; align='center'; }
+  else if (label.includes('nilai') || label.includes('jumlah') || label.includes('rata-rata') || label === 'count') { kind='number'; weight=10; align='right'; }
+  else if (label.includes('site') || label.includes('lokasi') || label.includes('pic')) { kind='location'; weight=15; align='left'; }
+  else if (label.includes('remarks') || label.includes('keterangan')) { kind='remarks'; weight=17; align='left'; }
+  else if (label.includes('program') || label.includes('training unit') || label.includes('unit')) { kind='program'; weight=18; align='left'; }
+  if (header.width) weight = Number(header.width) || weight;
+  if (header.align) align = header.align;
+  return { kind, weight, align };
+}
+function tableCard(rows, headers, mobileMapper, emptyTitle='Data belum tersedia', emptyDesc='Data akan muncul setelah tersedia.', rowAction=null) {
+  if (!rows || !rows.length) return `<div class="empty-state"><i data-lucide="inbox"></i><strong>${esc(emptyTitle)}</strong><span>${esc(emptyDesc)}</span></div>`;
+  const pageSize = 25;
+  appState.tableCardPages = appState.tableCardPages || {};
+  const shape = Object.keys(rows[0] || {}).sort().join(',');
+  const key = [emptyTitle, headers.map(h=>h.label).join('|'), shape].join('::');
+  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const page = Math.min(pages, Math.max(1, Number(appState.tableCardPages[key] || 1)));
+  appState.tableCardPages[key] = page;
+  const start = (page - 1) * pageSize;
+  const visibleRows = rows.slice(start, start + pageSize);
+  const metas = headers.map(tableColumnMeta);
+  const totalWeight = metas.reduce((sum, meta) => sum + meta.weight, 0) || headers.length;
+  const colgroup = metas.map(meta => `<col class="col-${meta.kind}" style="width:${(meta.weight / totalWeight * 100).toFixed(3)}%">`).join('');
+  const head = headers.map((h,i) => `<th class="col-${metas[i].kind} align-${metas[i].align}" scope="col">${h.sortable?`<button type="button" class="table-sort-button" data-action="${esc(h.sortAction||'table-sort')}" data-sort-by="${esc(h.sortKey||h.key||'')}" aria-label="Urutkan berdasarkan ${esc(h.label)}">${esc(h.label)} <i data-lucide="arrow-up-down"></i></button>`:esc(h.label)}</th>`).join('');
+  const rowAttrs = row => rowAction ? `data-action="${esc(rowAction.action)}" data-${esc(rowAction.datasetKey || 'id')}="${esc(row[rowAction.key] ?? '')}" data-row-keyboard="true" tabindex="0" role="button" aria-label="${esc(typeof rowAction.label === 'function' ? rowAction.label(row) : (rowAction.label || 'Buka detail data'))}"` : '';
+  const body = visibleRows.map(row => `<tr ${rowAction ? `class="data-row-clickable" ${rowAttrs(row)}` : ''}>${headers.map((h,i) => `<td class="col-${metas[i].kind} align-${metas[i].align}">${h.render ? h.render(row) : esc(row[h.key] ?? '')}</td>`).join('')}</tr>`).join('');
+  const table = `<div class="table-container"><table class="data-table"><colgroup>${colgroup}</colgroup><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  const mobile = `<div class="mobile-list">${visibleRows.map(row => rowAction ? `<div class="mobile-row-clickable" ${rowAttrs(row)}>${mobileMapper(row)}</div>` : mobileMapper(row)).join('')}</div>`;
+  const footer = rows.length > pageSize ? `<div class="table-footer"><span>Menampilkan ${start+1}–${Math.min(start+pageSize,rows.length)} dari ${fmtNumber(rows.length)} data</span><div class="pagination"><button data-action="table-card-page" data-table-key="${esc(key)}" data-page="${Math.max(1,page-1)}" ${page<=1?'disabled':''}>‹</button><button class="active">${page}/${pages}</button><button data-action="table-card-page" data-table-key="${esc(key)}" data-page="${Math.min(pages,page+1)}" ${page>=pages?'disabled':''}>›</button></div></div>` : '';
+  return table + mobile + footer;
+}
+function pagination(total, page, pageSize, action) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  return `<div class="table-footer"><span>Menampilkan ${total ? (page-1)*pageSize+1 : 0}–${Math.min(page*pageSize,total)} dari ${fmtNumber(total)} data</span><div class="pagination"><button data-action="${action}" data-page="${Math.max(1,page-1)}" ${page<=1?'disabled':''}>‹</button><button class="active">${page}/${pages}</button><button data-action="${action}" data-page="${Math.min(pages,page+1)}" ${page>=pages?'disabled':''}>›</button></div></div>`;
+}
+function showModal(title, body, footer='') {
+  document.getElementById('modalHost').innerHTML = `<div class="modal-backdrop" data-action="modal-backdrop"><div class="modal" role="dialog" aria-modal="true"><div class="modal-header"><h3>${esc(title)}</h3><button class="icon-button" data-action="close-modal"><i data-lucide="x"></i></button></div><div class="modal-body">${body}</div>${footer ? `<div class="modal-footer">${footer}</div>` : ''}</div></div>`;
+  refreshIcons();
+}
+function closeModal() { document.getElementById('modalHost').innerHTML = ''; }
+function formField(label, name, input, required=false, help='') {
+  return `<div class="form-field"><label class="field-label" for="${esc(name)}">${esc(label)}${required?' <span class="required">*</span>':''}</label>${input}${help?`<div class="field-help">${esc(help)}</div>`:''}</div>`;
+}
+function inputText(name, value='', placeholder='', type='text', attrs='') {
+  return `<input class="field-control" id="${esc(name)}" name="${esc(name)}" type="${type}" value="${esc(value)}" placeholder="${esc(placeholder)}" ${attrs}>`;
+}
+function selectField(name, values, selected='', placeholder='Pilih') {
+  return `<select class="field-select" id="${esc(name)}" name="${esc(name)}">${optionsHtml(values,selected,placeholder)}</select>`;
+}
+function pillSelect(name, values, selected='') {
+  return `<select class="field-select" id="${esc(name)}" name="${esc(name)}" multiple>${(values||[]).map(v=>`<option value="${esc(v)}" ${Array.isArray(selected)&&selected.includes(v)?'selected':''}>${esc(v)}</option>`).join('')}</select>`;
+}
+function bindSubmit(id, handler) {
+  const form = document.getElementById(id);
+  if (!form) return;
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const submit = form.querySelector('[type="submit"]');
+    if (submit) { submit.disabled = true; submit.dataset.old = submit.innerHTML; submit.textContent = 'Menyimpan...'; }
+    try { await handler(new FormData(form), form); }
+    catch (err) { toast(err.message || String(err), 'error'); }
+    finally { if (submit) { submit.disabled = false; submit.innerHTML = submit.dataset.old || 'Simpan'; } }
+  });
+}
+
+let splashStartedAt = Date.now();
+let bootInProgress = false;
+function setSplashStage(message, progress) {
+  const status = document.getElementById('splashStatus');
+  const percent = document.getElementById('splashPercent');
+  const fill = document.getElementById('splashProgressFill');
+  const track = document.getElementById('splashProgressTrack');
+  const value = Math.max(0, Math.min(100, Number(progress) || 0));
+  if (status) status.textContent = message;
+  if (percent) percent.textContent = `${Math.round(value)}%`;
+  if (fill) fill.style.width = `${value}%`;
+  if (track) track.setAttribute('aria-valuenow', String(Math.round(value)));
+}
+async function finishSplash(assetTask) {
+  const minimumSplashTime = 5000;
+  const minimumTimeTask = new Promise(resolve => setTimeout(resolve, Math.max(0, minimumSplashTime - (Date.now() - splashStartedAt))));
+  setSplashStage('Memuat identitas visual G-TCMS...', 35);
+  // Login baru ditampilkan setelah aset statis siap didekode; gambar tidak muncul terlambat di form.
+  await Promise.all([minimumTimeTask, Promise.resolve(assetTask).catch(err => { console.warn('Aset visual belum lengkap:', err); })]);
+  setSplashStage('Siap', 100);
+  document.getElementById('appLoading')?.classList.add('is-leaving');
+  await new Promise(resolve => setTimeout(resolve, 180));
+  const splash = document.getElementById('appLoading');
+  splash?.classList.add('hidden');
+  splash?.classList.remove('is-leaving');
+}
+let loginSlideIndex_ = 0;
+let loginSlideTimer_ = null;
+let loginBound_ = false;
+let loginPointerStartX_ = null;
+
+function loginSetError_(message, type) {
+  const error = document.getElementById('loginError');
+  const success = document.getElementById('loginSuccess');
+  if (success) success.classList.remove('show');
+  if (!error) return;
+  error.textContent = message || '';
+  error.classList.toggle('show', !!message);
+}
+function loginSetSuccess_(message) {
+  const success = document.getElementById('loginSuccess');
+  const error = document.getElementById('loginError');
+  if (error) error.classList.remove('show');
+  if (!success) return;
+  success.textContent = message || '';
+  success.classList.toggle('show', !!message);
+}
+function loginSetBusy_(busy, label, subtitle) {
+  const button = document.getElementById('loginSubmit');
+  const change = document.getElementById('loginChangeSubmit');
+  const guest = document.getElementById('loginGuestButton');
+  if (button) { button.disabled = !!busy; button.textContent = busy ? 'MEMPROSES...' : 'SIGN IN'; }
+  if (change) { change.disabled = !!busy; change.textContent = busy ? 'MEMPROSES...' : 'SIMPAN PASSWORD BARU'; }
+  if (guest) { guest.disabled = !!busy; guest.textContent = busy ? 'MEMPROSES...' : 'MASUK SEBAGAI GUEST'; }
+  const hint = document.getElementById('loginLoadingText');
+  if (hint) hint.textContent = busy ? (label || 'Memeriksa akun...') : '';
+  const overlay = document.getElementById('loginLoadingOverlay');
+  const title = document.getElementById('loginWaveTitle');
+  const sub = document.getElementById('loginWaveSubtitle');
+  if (overlay) {
+    overlay.classList.toggle('show',!!busy);
+    overlay.setAttribute('aria-hidden',String(!busy));
+  }
+  if (title) title.textContent = label || 'Memeriksa akun Anda';
+  if (sub) sub.textContent = subtitle || 'Mohon tunggu sebentar.';
+}
+function loginStoreToken_(token, rememberMe) {
+  invalidateApiResponseCache_();
+  window.GTCMS_AUTH_TOKEN = String(token || '');
+  try { localStorage.removeItem('gtcms-auth-session'); } catch (err) {}
+  try { sessionStorage.removeItem('gtcms-auth-session'); } catch (err) {}
+  try {
+    if (rememberMe) localStorage.setItem('gtcms-auth-session', window.GTCMS_AUTH_TOKEN);
+    else sessionStorage.setItem('gtcms-auth-session', window.GTCMS_AUTH_TOKEN);
+  } catch (err) {
+    // Bila storage diblokir browser, token tetap berada di memori selama halaman terbuka.
+  }
+}
+function loginClearToken_() {
+  stopAuthSessionActivityMonitor_();
+  invalidateApiResponseCache_();
+  const token = window.GTCMS_AUTH_TOKEN || getStoredAuthToken_();
+  window.GTCMS_AUTH_TOKEN = '';
+  try { localStorage.removeItem('gtcms-auth-session'); } catch (err) {}
+  try { sessionStorage.removeItem('gtcms-auth-session'); } catch (err) {}
+  return token;
+}
+function loginShowScreen_(show) {
+  const screen = document.getElementById('loginScreen');
+  const appShell = document.getElementById('app');
+  if (screen) screen.classList.toggle('hidden', !show);
+  if (appShell) appShell.classList.toggle('hidden', !!show);
+  if (show) document.getElementById('loginUsername')?.focus({preventScroll:true});
+}
+function loginSetSlide_(index) {
+  const slides = Array.from(document.querySelectorAll('.login-slide-image'));
+  if (!slides.length) return;
+  loginSlideIndex_ = (index + slides.length) % slides.length;
+  slides.forEach((slide, i) => slide.classList.toggle('active', i === loginSlideIndex_));
+  document.querySelectorAll('[data-login-slide]').forEach((dot, i) => {
+    dot.classList.toggle('active', i === loginSlideIndex_);
+    dot.setAttribute('aria-pressed', String(i === loginSlideIndex_));
+  });
+  const counter = document.getElementById('loginSlideCounter');
+  if (counter) counter.textContent = String(loginSlideIndex_ + 1).padStart(2,'0') + ' / ' + String(slides.length).padStart(2,'0');
+}
+function loginStartSlideshow_() {
+  if (loginSlideTimer_) clearInterval(loginSlideTimer_);
+  loginSlideTimer_ = setInterval(() => loginSetSlide_(loginSlideIndex_ + 1), 5000);
+}
+function loginStopSlideshow_() {
+  if (loginSlideTimer_) clearInterval(loginSlideTimer_);
+  loginSlideTimer_ = null;
+}
+const GTCMS_LOGIN_ASSET_KEYS_ = ['slide1','slide2','slide3','slide4','gpeLogo','slogan','mascot','appLogo'];
+const GTCMS_LOGIN_ASSET_REQUIRED_KEYS_ = GTCMS_LOGIN_ASSET_KEYS_.slice();
+const GTCMS_LOGIN_ASSET_DB_ = 'gtcms-static-image-cache';
+const GTCMS_LOGIN_ASSET_STORE_ = 'assets';
+function loginOpenAssetDb_() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error('IndexedDB tidak tersedia pada browser ini.'));
+    const request = indexedDB.open(GTCMS_LOGIN_ASSET_DB_, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(GTCMS_LOGIN_ASSET_STORE_)) db.createObjectStore(GTCMS_LOGIN_ASSET_STORE_);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('Cache gambar tidak dapat dibuka.'));
+  });
+}
+function loginAssetDbGetAll_() {
+  return loginOpenAssetDb_().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(GTCMS_LOGIN_ASSET_STORE_, 'readonly');
+    const request = tx.objectStore(GTCMS_LOGIN_ASSET_STORE_).getAll();
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error || new Error('Cache gambar tidak dapat dibaca.'));
+    tx.oncomplete = () => db.close();
+  }));
+}
+function loginAssetDbPutAll_(assets, version) {
+  return loginOpenAssetDb_().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(GTCMS_LOGIN_ASSET_STORE_, 'readwrite');
+    const store = tx.objectStore(GTCMS_LOGIN_ASSET_STORE_);
+    Object.keys(assets || {}).forEach(key => {
+      const item = assets[key];
+      if (item && item.dataUri) store.put({key:key,version:version,dataUri:item.dataUri,mimeType:item.mimeType||'',sizeBytes:item.sizeBytes||0}, key);
+    });
+    tx.oncomplete = () => { db.close(); resolve(true); };
+    tx.onerror = () => { db.close(); reject(tx.error || new Error('Cache gambar tidak dapat disimpan.')); };
+    tx.onabort = () => { db.close(); reject(tx.error || new Error('Penyimpanan cache gambar dibatalkan.')); };
+  }));
+}
+function loginDecodeDataUri_(dataUri) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.decoding = 'async';
+    image.onload = async () => { try { if (image.decode) await image.decode(); } catch (err) {} resolve(true); };
+    image.onerror = () => reject(new Error('Gambar gagal didekode oleh browser.'));
+    image.src = dataUri;
+    if (image.complete && image.naturalWidth > 0) resolve(true);
+  });
+}
+function loginApplyAsset_(key, item) {
+  if (!item || !item.dataUri) return Promise.resolve(false);
+  const elementMap = {
+    slide1:'loginSlide1',slide2:'loginSlide2',slide3:'loginSlide3',slide4:'loginSlide4',
+    gpeLogo:'loginGpeLogo',slogan:'loginSloganLogo',mascot:'splashMascot',appLogo:'splashLogoImage'
+  };
+  const elementId = elementMap[key];
+  const element = elementId ? document.getElementById(elementId) : null;
+  if (!element) return loginDecodeDataUri_(item.dataUri).then(() => true);
+  if (element) {
+    element.loading = 'eager';
+    element.decoding = 'async';
+    element.fetchPriority = key.indexOf('slide') === 0 || key === 'gpeLogo' || key === 'mascot' ? 'high' : 'auto';
+    element.src = item.dataUri;
+  }
+  if (key === 'gpeLogo') document.getElementById('loginGpeWordmark')?.classList.add('hidden');
+  if (key === 'slogan') document.getElementById('loginSloganFallback')?.setAttribute('hidden','hidden');
+  return loginDecodeDataUri_(item.dataUri).then(() => {
+    if (key === 'appLogo') {
+      document.getElementById('splashLogo')?.classList.add('has-image');
+      const sidebarLogo = document.getElementById('brandLogo');
+      if (sidebarLogo) sidebarLogo.innerHTML = `<img src="${item.dataUri}" alt="Logo G-TCMS" loading="eager" decoding="async">`;
+    }
+    return true;
+  });
+}
+async function loginLoadVisualAssets_() {
+  const version = 'GTCMS-LOGIN-ASSETS-2026-12-28-V2';
+  const assets = {};
+  let cacheHit = false;
+  try {
+    const cached = await loginAssetDbGetAll_();
+    GTCMS_LOGIN_ASSET_KEYS_.forEach(key => {
+      const item = cached.find(entry => entry && entry.key === key && entry.version === version);
+      if (item && item.dataUri) assets[key] = {dataUri:item.dataUri,mimeType:item.mimeType,sizeBytes:item.sizeBytes};
+    });
+    cacheHit = GTCMS_LOGIN_ASSET_REQUIRED_KEYS_.every(key => !!assets[key]);
+  } catch (err) {
+    console.info('Cache gambar belum tersedia; aset akan diambil dari Drive.', err.message || err);
+  }
+
+  if (!cacheHit) {
+    const response = await callPublicApi_('getLoginAssets');
+    if (!response || !response.success || !response.assets) throw new Error('Paket aset G-TCMS tidak dapat dimuat.');
+    Object.keys(response.assets).forEach(key => {
+      const item = response.assets[key];
+      if (item && item.dataUri) assets[key] = item;
+      else if (item && item.error) console.warn(item.error);
+    });
+    loginAssetDbPutAll_(assets, response.version || version).catch(err => console.info('Cache gambar dilewati:', err.message || err));
+  }
+
+  window.GTCMS_LOGIN_ASSETS = assets;
+  const failed = [];
+  await Promise.all(GTCMS_LOGIN_ASSET_KEYS_.map(async key => {
+    if (!assets[key]) { failed.push(key); return; }
+    try { await loginApplyAsset_(key, assets[key]); }
+    catch (err) { failed.push(key); console.warn('Gambar ' + key + ' gagal dipersiapkan:', err.message || err); }
+  }));
+  if (failed.includes('gpeLogo')) document.getElementById('loginGpeWordmark')?.classList.remove('hidden');
+  if (failed.includes('slogan')) document.getElementById('loginSloganFallback')?.removeAttribute('hidden');
+  loginSetSlide_(0);
+  refreshIcons();
+  return {loaded:GTCMS_LOGIN_ASSET_KEYS_.length - failed.length,failed:failed,cacheHit:cacheHit};
+}
+
+function loginSetPasswordChangeMode_(enabled) {
+  const main = document.getElementById('loginMainForm');
+  const change = document.getElementById('loginChangeForm');
+  const title = document.getElementById('loginHeadingTitle');
+  const description = document.getElementById('loginHeadingDescription');
+  if (main) main.classList.toggle('hide', !!enabled);
+  if (change) change.classList.toggle('show', !!enabled);
+  if (title) title.textContent = enabled ? 'Amankan Akun Anda' : 'Welcome Back';
+  if (description) description.textContent = enabled ? 'Buat password baru untuk melanjutkan ke G-TCMS.' : 'Masuk untuk melanjutkan ke ruang kerja Training Center.';
+  loginSetError_('');
+  loginSetSuccess_(enabled ? 'Login berhasil. Password awal wajib diganti sebelum menggunakan aplikasi.' : '');
+}
+function loginUpdateProfileUi_(profile) {
+  profile = profile || {};
+  const name = String(profile.username || 'G-TCMS User');
+  const role = String(profile.role || 'User');
+  const jobsite = String(profile.jobsite || '');
+  const initials = name.split(/\s+/).filter(Boolean).slice(0,2).map(x => x.charAt(0).toUpperCase()).join('') || 'GT';
+  const avatar = document.getElementById('userAvatar');
+  const nameEl = document.getElementById('userName');
+  const roleEl = document.getElementById('userRole');
+  if (avatar) avatar.textContent = initials;
+  if (nameEl) nameEl.textContent = name;
+  if (roleEl) roleEl.textContent = role + (jobsite ? ' · ' + jobsite : '');
+}
+function renderRoleRestrictedLanding_(profile) {
+  const name = esc(profile && profile.username || 'Pengguna G-TCMS');
+  const role = esc(profile && profile.role || 'User');
+  const site = esc(profile && profile.jobsite || '');
+  const sidebar = document.getElementById('sidebar');
+  const main = document.querySelector('.main-area');
+  const menuToggle = document.getElementById('menuToggle');
+  if (sidebar) sidebar.style.display = 'none';
+  if (main) { main.style.marginLeft = '0'; main.style.width = '100%'; }
+  if (menuToggle) menuToggle.style.display = 'none';
+  const page = document.getElementById('pageContent');
+  if (page) page.innerHTML = `
+    <div class="page-heading"><div><div class="eyebrow">G-TCMS · TRAINING CENTER</div><h1>Selamat Datang, ${name}</h1><p>Anda masuk sebagai ${role}${site ? ' · ' + site : ''}.</p></div></div>
+    <div class="card section-card" style="max-width:880px;margin:24px auto;padding:clamp(22px,4vw,38px)">
+      <div style="display:flex;align-items:flex-start;gap:16px">
+        <div style="width:52px;height:52px;flex:0 0 52px;border-radius:16px;background:#eaf2fb;color:#2563a6;display:grid;place-items:center"><i data-lucide="calendar-check" style="width:25px;height:25px"></i></div>
+        <div><h2 style="margin:0 0 8px;color:#142e4d">Ruang Kerja Daily Activity</h2>
+        <p style="margin:0;color:#64748b;line-height:1.7;font-size:13px">Akun Anda telah terverifikasi. Akses Supervisor Trainer dan Foreman Trainer akan menggunakan Sub Menu 17 – Daily Activity. Modul tersebut sedang disiapkan dan akan diaktifkan setelah alur IKH, pencatatan aktivitas, serta monitoring selesai dibangun.</p>
+        <p style="margin:12px 0 0;color:#64748b;font-size:12px">Untuk sementara, modul administrasi G-TCMS lainnya hanya tersedia bagi Admin Trainer.</p></div>
+      </div>
+    </div>`;
+  refreshIcons();
+}
+
+async function initializeAuthenticatedApp_(knownProfile) {
+  const splash = document.getElementById('appLoading');
+  try {
+    appState.init = await apiCall('getAppInit');
+    const profile = appState.init.profile || knownProfile || {};
+    if (profile.mustChangePassword) {
+      if (splash) splash.classList.add('hidden');
+      const appShell = document.getElementById('app');
+      if (appShell) appShell.classList.add('hidden');
+      loginShowScreen_(true);
+      loginSetPasswordChangeMode_(true);
+      loginSetSuccess_('Akun ini masih menggunakan password awal. Masukkan NIK pada kolom password saat ini, lalu buat password baru.');
+      const current = document.getElementById('loginCurrentPassword');
+      if (current) current.value = '';
+      return 'PASSWORD_CHANGE_REQUIRED';
+    }
+    loginUpdateProfileUi_(profile);
+    const date = new Date(appState.init.today + 'T00:00:00+07:00');
+    const todayLabel = document.getElementById('todayLabel');
+    if (todayLabel) todayLabel.textContent = date.toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'});
+    const cachedAppLogo = window.GTCMS_LOGIN_ASSETS && window.GTCMS_LOGIN_ASSETS.appLogo && window.GTCMS_LOGIN_ASSETS.appLogo.dataUri;
+    const appLogoDataUri = cachedAppLogo || appState.init.logoDataUri || '';
+    if (appLogoDataUri) {
+      const brandLogo = document.getElementById('brandLogo');
+      if (brandLogo) brandLogo.innerHTML = `<img src="${appLogoDataUri}" alt="Logo G-TCMS" loading="eager" decoding="async">`;
+    }
+    const sidebar = document.getElementById('sidebar');
+    const main = document.querySelector('.main-area');
+    const menuToggle = document.getElementById('menuToggle');
+    const isAdmin = String(profile.role || '') === 'Admin Trainer';
+    if (isAdmin) {
+      if (sidebar) sidebar.style.display = '';
+      if (main) { main.style.marginLeft = ''; main.style.width = ''; }
+      if (menuToggle) menuToggle.style.display = '';
+    }
+    try {
+      const collapsed = localStorage.getItem('gtcms-sidebar-collapsed') === '1';
+      if (collapsed && isAdmin && !window.matchMedia('(max-width: 991px)').matches) {
+        document.body.classList.add('sidebar-collapsed');
+        const brandToggle = document.getElementById('brandToggle');
+        brandToggle?.setAttribute('aria-expanded','false');
+        brandToggle?.setAttribute('aria-label','Tampilkan sidebar');
+        brandToggle?.setAttribute('title','Klik logo atau judul untuk menampilkan sidebar');
+        document.querySelector('#brandToggle .brand-toggle-icon')?.setAttribute('data-lucide','panel-left-open');
+      } else {
+        document.body.classList.remove('sidebar-collapsed');
+      }
+    } catch (e) {}
+    const login = document.getElementById('loginScreen');
+    if (login) login.classList.add('hidden');
+    loginStopSlideshow_();
+    const appShell = document.getElementById('app');
+    if (appShell) appShell.classList.remove('hidden');
+    if (!authActivityTimer_) startAuthSessionActivityMonitor_();
+    if (appState.init && appState.init.restrictedRoleLanding) {
+      appState.init.navigation = [];
+      renderNavigation();
+      bindGlobalEvents();
+      renderRoleRestrictedLanding_(profile);
+      refreshIcons();
+      return true;
+    }
+    renderNavigation();
+    bindGlobalEvents();
+    await renderPage();
+    refreshIcons();
+    return true;
+  } catch (err) {
+    if (splash) splash.classList.add('hidden');
+    throw err;
+  }
+}
+async function loginHandleSubmit_(event) {
+  event.preventDefault();
+  loginSetError_(''); loginSetSuccess_('');
+  const username = document.getElementById('loginUsername')?.value.trim() || '';
+  const password = document.getElementById('loginPassword')?.value || '';
+  const remember = !!document.getElementById('loginRemember')?.checked;
+  if (!username || !password) { loginSetError_('Username dan password wajib diisi.'); return; }
+  loginSetBusy_(true,'Memverifikasi akun Anda','Memeriksa username, password, dan hak akses.');
+  try {
+    const result = await callPublicApi_('loginUser', username, password, remember);
+    if (!result || !result.success || !result.token) throw new Error('Login belum berhasil. Silakan coba kembali.');
+    loginStoreToken_(result.token, remember);
+    appState.page = 'dashboard';
+    startAuthSessionActivityMonitor_();
+    if (result.mustChangePassword) {
+      const current = document.getElementById('loginCurrentPassword');
+      if (current) current.value = password;
+      loginSetPasswordChangeMode_(true);
+      document.getElementById('loginNewPassword')?.focus({preventScroll:true});
+      loginSetBusy_(false);
+      return;
+    }
+    loginSetBusy_(true,'Login berhasil','Membuka Dashboard G-TCMS.');
+    await initializeAuthenticatedApp_(result.profile);
+  } catch (err) {
+    loginSetError_(err.message || String(err));
+  } finally {
+    loginSetBusy_(false);
+  }
+}
+async function loginHandleGuest_() {
+  loginSetError_(''); loginSetSuccess_('');
+  loginSetBusy_(true,'Membuka akses Guest','Menyiapkan sesi Guest G-TCMS.');
+  try {
+    const result = await callPublicApi_('loginGuest');
+    if (!result || !result.success || !result.token) throw new Error('Akses Guest belum berhasil. Silakan coba kembali.');
+    loginStoreToken_(result.token, false);
+    appState.page = 'dashboard';
+    startAuthSessionActivityMonitor_();
+    await initializeAuthenticatedApp_(result.profile);
+  } catch (err) {
+    loginSetError_(err.message || String(err));
+  } finally {
+    loginSetBusy_(false);
+  }
+}
+
+async function loginHandleChangePassword_(event) {
+  event.preventDefault();
+  loginSetError_(''); loginSetSuccess_('');
+  const current = document.getElementById('loginCurrentPassword')?.value || '';
+  const next = document.getElementById('loginNewPassword')?.value || '';
+  const confirm = document.getElementById('loginConfirmPassword')?.value || '';
+  if (next.length < 6 || !/[A-Z]/.test(next) || !/[^A-Za-z0-9\s]/.test(next)) {
+    loginSetError_('Password minimal 6 karakter, dengan setidaknya 1 huruf kapital dan 1 simbol.'); return;
+  }
+  if (next !== confirm) { loginSetError_('Konfirmasi password baru belum sama.'); return; }
+  loginSetBusy_(true,'Memperbarui password','Mengamankan akun Anda dengan password baru.');
+  try {
+    const result = await apiCall('changeMyPassword', current, next);
+    appState.page = 'dashboard';
+    loginSetSuccess_(result.message || 'Password berhasil diperbarui.');
+    loginSetBusy_(true,'Password berhasil diperbarui','Membuka halaman utama G-TCMS.');
+    await initializeAuthenticatedApp_();
+  } catch (err) {
+    loginSetError_(err.message || String(err));
+  } finally { loginSetBusy_(false); }
+}
+function showLogoutConfirmation_() {
+  showModal('Konfirmasi Keluar', `
+    <div class="logout-confirm-content">
+      <div class="logout-confirm-icon"><i data-lucide="log-out"></i></div>
+      <div><strong>Apakah Anda yakin ingin keluar dari G-TCMS?</strong><p>Sesi Anda pada perangkat ini akan diakhiri. Anda perlu masuk kembali untuk menggunakan aplikasi.</p></div>
+    </div>
+  `, `<button class="btn btn-outline" data-action="close-modal">Tetap Masuk</button><button class="btn btn-danger" data-action="confirm-logout"><i data-lucide="log-out"></i> Ya, Keluar</button>`);
+}
+
+async function loginHandleLogout_() {
+  closeModal();
+  const token = window.GTCMS_AUTH_TOKEN || getStoredAuthToken_();
+  const button = document.getElementById('logoutButton');
+  if (button) button.disabled = true;
+  try { if (token) await callPublicApi_('logoutUser', token); }
+  catch (err) { console.warn('Logout server-side:', err.message || err); }
+  finally {
+    loginClearToken_();
+    appState.init = null;
+    appState.page = 'dashboard';
+    const appShell = document.getElementById('app');
+    if (appShell) appShell.classList.add('hidden');
+    document.getElementById('modalHost').innerHTML = '';
+    const form = document.getElementById('loginMainForm');
+    form?.reset();
+    document.getElementById('loginChangeForm')?.reset();
+    loginSetPasswordChangeMode_(false);
+    loginSetSuccess_('Anda berhasil Logout.');
+    loginShowScreen_(true);
+    loginStartSlideshow_();
+    if (button) button.disabled = false;
+  }
+}
+function bindLoginEvents_() {
+  if (loginBound_) return;
+  loginBound_ = true;
+  document.getElementById('loginMainForm')?.addEventListener('submit', loginHandleSubmit_);
+  document.getElementById('loginGuestButton')?.addEventListener('click', loginHandleGuest_);
+  document.getElementById('loginChangeForm')?.addEventListener('submit', loginHandleChangePassword_);
+  document.getElementById('loginPasswordToggle')?.addEventListener('click', function () {
+    const input = document.getElementById('loginPassword');
+    const button = document.getElementById('loginPasswordToggle');
+    if (!input || !button) return;
+    const visible = input.type === 'password';
+    input.type = visible ? 'text' : 'password';
+    button.innerHTML = `<i data-lucide="${visible ? 'eye-off' : 'eye'}"></i>`;
+    button.setAttribute('aria-label', visible ? 'Sembunyikan password' : 'Tampilkan password');
+    button.title = visible ? 'Sembunyikan password' : 'Tampilkan password';
+    refreshIcons();
+  });
+  document.getElementById('loginSlidePrev')?.addEventListener('click', () => { loginSetSlide_(loginSlideIndex_ - 1); loginStartSlideshow_(); });
+  document.getElementById('loginSlideNext')?.addEventListener('click', () => { loginSetSlide_(loginSlideIndex_ + 1); loginStartSlideshow_(); });
+  document.querySelectorAll('[data-login-slide]').forEach(dot => dot.addEventListener('click', () => { loginSetSlide_(Number(dot.dataset.loginSlide)); loginStartSlideshow_(); }));
+  const visual = document.getElementById('loginVisual');
+  visual?.addEventListener('pointerdown', event => { if (event.target.closest('.login-slide-controls')) return; loginPointerStartX_ = event.clientX; });
+  visual?.addEventListener('pointerup', event => {
+    if (loginPointerStartX_ === null) return;
+    const delta = event.clientX - loginPointerStartX_;
+    loginPointerStartX_ = null;
+    if (Math.abs(delta) > 45) { loginSetSlide_(loginSlideIndex_ + (delta < 0 ? 1 : -1)); loginStartSlideshow_(); }
+  });
+  visual?.addEventListener('pointercancel', () => { loginPointerStartX_ = null; });
+  document.getElementById('logoutButton')?.addEventListener('click', showLogoutConfirmation_);
+}
+
+async function boot() {
+  if (bootInProgress) return;
+  bootInProgress = true;
+  splashStartedAt = Date.now();
+  const splash = document.getElementById('appLoading');
+  const appShell = document.getElementById('app');
+  const loginScreen = document.getElementById('loginScreen');
+  const errorPanel = document.getElementById('splashError');
+  if (splash) splash.classList.remove('hidden','is-leaving');
+  if (appShell) appShell.classList.add('hidden');
+  if (loginScreen) loginScreen.classList.add('hidden');
+  if (errorPanel) errorPanel.hidden = true;
+  setSplashStage('Memuat identitas visual G-TCMS...', 30);
+
+  bindLoginEvents_();
+  // Semua aset statis diambil dalam satu request, didekode, dan disimpan di IndexedDB.
+  const assetTask = loginLoadVisualAssets_().catch(err => {
+    console.warn('Pemuatan aset visual G-TCMS:', err.message || err);
+    return {loaded:0,failed:GTCMS_LOGIN_ASSET_KEYS_.slice(),cacheHit:false};
+  });
+  const storedToken = getStoredAuthToken_();
+  let sessionRestoreTask = Promise.resolve(false);
+  if (storedToken) {
+    window.GTCMS_AUTH_TOKEN = storedToken;
+    sessionRestoreTask = apiCall('pingSession').then(() => true).catch(() => false);
+  }
+
+  // Splash minimal lima detik dan menunggu gambar siap. Tidak ada tahap persiapan ruang kerja yang terlihat.
+  await finishSplash(assetTask);
+
+  if (!storedToken || !window.GTCMS_AUTH_TOKEN) {
+    loginShowScreen_(true);
+    loginSetPasswordChangeMode_(false);
+    if (!storedToken) { loginSetError_(''); loginSetSuccess_(''); }
+    loginStartSlideshow_();
+    bootInProgress = false;
+    return;
+  }
+
+  // Refresh/hard refresh: sesi dipulihkan dan halaman aplikasi langsung dibuka setelah Splash.
+  loginShowScreen_(true);
+  loginStartSlideshow_();
+  loginSetBusy_(true,'Sesi dikenali','Membuka kembali G-TCMS.');
+  try {
+    const sessionValid = await sessionRestoreTask;
+    if (!sessionValid) throw new Error('Sesi Login telah berakhir. Silakan masuk kembali.');
+    startAuthSessionActivityMonitor_();
+    const result = await initializeAuthenticatedApp_();
+    if (result === 'PASSWORD_CHANGE_REQUIRED') {
+      loginShowScreen_(true);
+      loginSetPasswordChangeMode_(true);
+      loginSetSuccess_('Akun ini masih menggunakan password awal. Silakan ganti password untuk melanjutkan.');
+      loginSetBusy_(false);
+      loginStartSlideshow_();
+    } else loginSetBusy_(false);
+  } catch (sessionError) {
+    loginClearToken_();
+    loginSetBusy_(false);
+    loginShowScreen_(true);
+    loginSetPasswordChangeMode_(false);
+    loginSetError_(sessionError.message || 'Sesi telah berakhir. Silakan masuk kembali.');
+    loginStartSlideshow_();
+  } finally { bootInProgress = false; }
+}
+
+function renderNavigation() {
+  const nav = document.getElementById('sidebarNav');
+  // Ikon ditentukan per submenu; icon group hanya menjadi identitas kelompok menu.
+  const submenuIcons = {
+    dashboard:'layout-dashboard', employees:'users', versatility:'truck',
+    candidates:'user-plus', orientationAttendance:'calendar-check', recruitmentMonitoring:'clipboard-list',
+    trainingRequest:'file-plus-2', trainingAttendance:'calendar-check-2', trainingMonitoring:'chart-no-axes-combined',
+    v2_mentoring:'clipboard-pen-line', v2_induction:'clipboard-check', v2_simulator:'monitor',
+    v2_simper_lvb:'badge-check', v2_monitor_simper_lvb:'list-checks',
+    v2_simper_moving:'truck', v2_monitor_simper_moving:'route',
+    v2_documents:'folder-open', v2_daily_activity:'calendar-days', v2_about:'info',
+    v2_permissions:'shield-check', v2_logs:'history'
+  };
+  nav.innerHTML = appState.init.navigation.map(group => `<div class="nav-group"><div class="nav-group-title">${esc(group.group)}</div>${group.items.map(item => {
+    const icon = submenuIcons[item.id] || group.icon || 'circle';
+    return `<button class="nav-item ${item.id===appState.page?'active':''} ${!item.active?'locked':''}" data-nav="${item.id}" title="${esc(item.label)}" aria-label="${esc(item.label)}"><i data-lucide="${icon}"></i><span class="nav-item-label">${esc(item.label)}</span>${item.active?'':`<span class="lock-tag">V3.0</span>`}</button>`;
+  }).join('')}</div>`).join('');
+  refreshIcons();
+}
+function setMobileNav(open) {
+  document.getElementById('sidebar').classList.toggle('open',open);
+  document.getElementById('sidebarBackdrop').classList.toggle('show',open);
+}
+function toggleSidebar() {
+  if (window.matchMedia('(max-width: 991px)').matches) {
+    const isOpen = document.getElementById('sidebar').classList.contains('open');
+    setMobileNav(!isOpen);
+    return;
+  }
+  const collapsed = document.body.classList.toggle('sidebar-collapsed');
+  const button = document.getElementById('brandToggle');
+  if (button) {
+    button.setAttribute('aria-expanded', String(!collapsed));
+    button.setAttribute('aria-label', collapsed ? 'Tampilkan sidebar' : 'Sembunyikan sidebar');
+    button.title = collapsed ? 'Klik logo atau judul untuk menampilkan sidebar' : 'Klik logo atau judul untuk sembunyikan sidebar';
+  }
+  const icon = document.querySelector('#brandToggle .brand-toggle-icon');
+  if (icon) icon.setAttribute('data-lucide', collapsed ? 'panel-left-open' : 'panel-left-close');
+  refreshIcons();
+  try { localStorage.setItem('gtcms-sidebar-collapsed', collapsed ? '1' : '0'); } catch (e) {}
+}
+let pageNavigationSequence_ = 0;
+function navigate(page) {
+  const item = appState.init.navigation.flatMap(g=>g.items).find(i=>i.id===page);
+  if (!item || !item.active) { toast('Menu ini direncanakan pada Version 3.0.', 'error'); return; }
+  if (appState.page === page) return;
+  appState.page = page;
+  const requestId = ++pageNavigationSequence_;
+  renderNavigation();
+  setMobileNav(false);
+  const pageNode = document.getElementById('pageContent');
+  if (pageNode) pageNode.setAttribute('aria-busy','true');
+  document.getElementById('breadcrumbCurrent').textContent = PAGE_TITLES[page]?.[0] || 'Dashboard';
+  setPageLoading('Menyiapkan halaman ' + (PAGE_TITLES[page]?.[0] || 'G-TCMS') + '...');
+  window.scrollTo({top:0,behavior:'auto'});
+  // Beri browser satu frame untuk menampilkan halaman tujuan sebelum permintaan data dimulai.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (requestId === pageNavigationSequence_ && appState.page === page) renderPage(page, requestId);
+  }));
+}
+async function renderPage(targetPage, requestId) {
+  const page = targetPage || appState.page;
+  const sequence = requestId === undefined ? pageNavigationSequence_ : requestId;
+  const pageNode=document.getElementById('pageContent');
+  pageNode.classList.remove('page-entered','page-leaving');
+  pageNode.classList.add('page-entering');
+  const crumb = PAGE_TITLES[page]?.[0] || 'Dashboard';
+  document.getElementById('breadcrumbCurrent').textContent = crumb;
+  try {
+    switch(page) {
+      case 'dashboard': await renderDashboard(); break;
+      case 'employees': await renderEmployees(); break;
+      case 'versatility': await renderVersatility(); break;
+      case 'candidates': await renderCandidates(); break;
+      case 'orientationAttendance': await renderOrientationAttendance(); break;
+      case 'recruitmentMonitoring': await renderRecruitmentMonitoring(); break;
+      case 'trainingRequest': await renderTrainingRequest(); break;
+      case 'trainingAttendance': await renderTrainingAttendance(); break;
+      case 'trainingMonitoring': await renderTrainingMonitoring(); break;
+      case 'v2_mentoring': await renderMentoring(); break;
+      case 'v2_induction': await renderInduction(); break;
+      case 'v2_simulator': await renderSimulator(); break;
+      case 'v2_simper_lvb': await renderSimperRegistration(); break;
+      case 'v2_simper_moving': await renderSimperMovingRegistration(); break;
+      case 'v2_monitor_simper_lvb': await renderSimperMonitoring(); break;
+      case 'v2_monitor_simper_moving': await renderSimperMovingMonitoring(); break;
+      case 'v2_permissions': await renderUserPermissions(); break;
+      default: pageNode.innerHTML = pageHeading(page) + '<div class="card card-pad">Menu belum tersedia.</div>';
+    }
+    if (sequence !== pageNavigationSequence_ || page !== appState.page) {
+      // A previous request may finish after a faster second navigation; restore the latest target.
+      renderPage(appState.page, pageNavigationSequence_);
+      return;
+    }
+    refreshIcons();
+  } catch (err) {
+    if (sequence !== pageNavigationSequence_ || page !== appState.page) {
+      renderPage(appState.page, pageNavigationSequence_);
+      return;
+    }
+    pageNode.innerHTML = pageHeading(page) + `<div class="notice danger"><i data-lucide="alert-triangle"></i><div><strong>Data tidak dapat dimuat.</strong><br>${esc(err.message)}</div></div>`;
+    refreshIcons();
+  } finally {
+    if (sequence === pageNavigationSequence_ && page === appState.page) {
+      pageNode.removeAttribute('aria-busy');
+      requestAnimationFrame(()=>pageNode.classList.add('page-entered'));
+      window.setTimeout(()=>pageNode.classList.remove('page-entering'),220);
+    }
+  }
+}
+
+async function renderDashboard() {
+  const results = await Promise.allSettled([apiCall('getDashboardData'),apiCall('getSystemReadiness')]);
+  if (results[0].status !== 'fulfilled') throw new Error('Ringkasan Dashboard tidak dapat dibaca: '+(results[0].reason?.message||'Kesalahan server.'));
+  const d = results[0].value || {};
+  const readiness = results[1].status === 'fulfilled' ? results[1].value : {sources:[],driveFolder:false,logo:false,operational:[]};
+  const v = d.v2 || {};
+  const stages = Object.entries(d.recruitmentStages || {}).sort((a,b)=>b[1]-a[1]);
+  const sourcesOk = (readiness.sources||[]).length>0 && readiness.sources.every(x => x.exists);
+  const readinessOk = sourcesOk && readiness.driveFolder && readiness.logo;
+  const todayText = dateLabel(appState.init?.today || new Date().toISOString().slice(0,10));
+  const quick = (page,icon,label,sub) => `<button class="dashboard-quick-link" data-nav="${page}"><span class="dashboard-quick-icon"><i data-lucide="${icon}"></i></span><span><strong>${label}</strong><small>${sub}</small></span><i data-lucide="arrow-up-right" class="dashboard-quick-arrow"></i></button>`;
+  const latestInduction = v.inductionLatest || [];
+  const inductionLatestHtml = latestInduction.length ? latestInduction.slice(0,5).map(r=>{const score=dashboardClientNumber_(r.score);const scoreText=score!==null?score.toFixed(2):(String(r.method||'').toLowerCase()==='manual'?'Input Manual':'Belum dinilai');return `<div class="dashboard-activity-row"><div class="dashboard-activity-mark induction"><i data-lucide="clipboard-check"></i></div><div class="dashboard-activity-copy"><strong>${esc(r.name||'Nama tidak tersedia')}</strong><small>${esc(r.nik||'NIK tidak tersedia')} · ${esc(r.position||'Jabatan tidak tersedia')}</small></div><div class="dashboard-activity-meta"><strong>${esc(scoreText)}</strong><small>${dateLabel(r.date)}</small></div></div>`;}).join('') : `<div class="dashboard-empty"><i data-lucide="clipboard-list"></i><strong>Belum ada data induksi</strong><span>Hasil Induksi Karyawan akan tampil setelah peserta tercatat.</span></div>`;
+  const latestCandidateRows = d.latestCandidates || [];
+  const readinessCard = `<details class="card dashboard-readiness"><summary><span><i data-lucide="shield-check"></i> Kesiapan Integrasi</span><span class="pill ${readinessOk?'success':'warning'}">${readinessOk?'Resource Terhubung':'Perlu Pemeriksaan'}</span></summary><div class="dashboard-readiness-grid">${(readiness.sources||[]).map(x=>`<div><strong>${esc(x.name)}</strong><span class="${x.exists?'health-ok':'health-warn'}">${x.exists?'Tab tersedia':'Tab tidak ditemukan'}</span><small>${fmtNumber(x.rows)} baris · ${fmtNumber((x.headers||[]).length)} kolom</small></div>`).join('')}<div><strong>Folder Google Drive</strong><span class="${readiness.driveFolder?'health-ok':'health-warn'}">${readiness.driveFolder?'Dapat diakses':'Tidak dapat diakses'}</span></div><div><strong>Logo Aplikasi</strong><span class="${readiness.logo?'health-ok':'health-warn'}">${readiness.logo?'File tersedia':'File tidak dapat diakses'}</span></div>${results[1].status!=='fulfilled'?`<div class="notice warning">Pemeriksaan integrasi gagal: ${esc(results[1].reason?.message||'Tidak diketahui')}</div>`:''}</div></details>`;
+
+  document.getElementById('pageContent').innerHTML = pageHeading('dashboard', `<button class="btn btn-outline" data-action="refresh-page"><i data-lucide="refresh-cw"></i> Perbarui Data</button>`) +
+    `<section class="dashboard-hero">
+      <div class="dashboard-hero-copy"><span class="dashboard-hero-eyebrow"><i data-lucide="activity"></i> OPERATIONAL OVERVIEW · TRAINING CENTER</span><h2>Training &amp; Workforce<br><em>Performance Dashboard</em></h2><p>Ringkasan aktivitas rekrutmen, induksi, pengembangan kompetensi, training, dan SIMPER dalam satu tampilan.</p><div class="dashboard-hero-meta"><span><i data-lucide="calendar-days"></i> ${esc(todayText)}</span><span><i data-lucide="map-pin"></i> Jobsite GAM &amp; JO-IC</span><span><i data-lucide="database"></i> Live data G-TCMS</span></div></div>
+      <div class="dashboard-hero-art" aria-hidden="true"><div class="dashboard-art-orbit orbit-a"></div><div class="dashboard-art-orbit orbit-b"></div><div class="dashboard-art-core"><i data-lucide="graduation-cap"></i></div><span class="dashboard-art-node node-a"><i data-lucide="users"></i></span><span class="dashboard-art-node node-b"><i data-lucide="clipboard-check"></i></span><span class="dashboard-art-node node-c"><i data-lucide="hard-hat"></i></span></div>
+    </section>
+
+    <div class="dashboard-section-heading"><div><span class="eyebrow">KEY INDICATORS</span><h2>Ringkasan Operasional</h2><p>Jumlah data berdasarkan seluruh modul G-TCMS yang saat ini tersedia.</p></div><span class="dashboard-live-indicator"><i></i> DATA TERKINI</span></div>
+    <div class="dashboard-metric-grid">
+      ${metricCard('Data Karyawan',d.employees,'users','Sumber MP PT.GPE','metric-blue')}
+      ${metricCard('Data Versatility',v.versatilityTotal||0,'layers-3','Master Versatility Karyawan','metric-blue')}
+      ${metricCard('Kandidat Rekrutmen',d.candidates,'user-round-search','Kandidat tercatat','metric-gold')}
+      ${metricCard('Peserta Tes Praktik',d.candidatesPractical||0,'clipboard-check','Tahap praktik rekrutmen','metric-gold')}
+      ${metricCard('Peserta Training',d.trainingParticipants,'graduation-cap','Master Data Training','metric-green')}
+      ${metricCard('Program Training',d.trainingPrograms,'book-open-check','Program terdaftar','metric-purple')}
+      ${metricCard('Induksi Karyawan',v.inductionTotal||0,'clipboard-check',`${fmtNumber(v.inductionAssessmentCount||0)} assessment · ${fmtNumber(v.inductionManualCount||0)} manual`,'metric-green')}
+      ${metricCard('Mentoring',v.mentoringMasterTotal||0,'users-round',`${fmtNumber(v.mentoringCompleted||0)} sudah diproses`,'metric-blue')}
+      ${metricCard('Simulator Training',v.simulatorTotal||0,'construction','Master Data Simulator','metric-gold')}
+      ${metricCard('Pendaftaran SIMPER LV/BUS',v.simperRegistrationTotal||0,'badge-check','Pendaftaran kedua unit','metric-purple')}
+      ${metricCard('Pemegang SIMPER Aktif',v.simperHoldersActive||0,'shield-check',`${fmtNumber(v.simperHoldersTotal||0)} total record pada Master LV/BUS`,'metric-green')}
+      ${metricCard('SIMPER Moving',v.simperMovingTotal||0,'truck','Moving & Instruktur','metric-purple')}
+    </div>
+    <div class="dashboard-operational-strip">
+      <div><span>Kehadiran Orientasi</span><strong>${fmtNumber(v.orientationAttendancePresent||d.orientationAttendancePresent||0)}</strong><small>dari ${fmtNumber(v.orientationAttendanceTotal||d.orientationAttendanceRecords||0)} catatan</small></div>
+      <div><span>Catatan Kehadiran Training</span><strong>${fmtNumber(d.attendanceRecords||0)}</strong><small>catatan peserta</small></div>
+      <div><span>Assessment Induksi</span><strong>${fmtNumber(v.inductionAssessmentCount||0)}</strong><small>record self assessment</small></div>
+      <div><span>Rata-rata Nilai Induksi</span><strong>${Number(v.inductionScoredCount||0)>0?Number(v.inductionAverageScore||0).toFixed(2):'Belum ada nilai'}</strong><small>${fmtNumber(v.inductionScoredCount||0)} nilai assessment valid</small></div>
+    </div>
+
+    <div class="dashboard-module-grid">
+      <section class="card dashboard-panel"><div class="section-head"><div><span class="dashboard-panel-kicker">RECRUITMENT</span><h2>Alur Rekrutmen &amp; Orientasi</h2><p>Distribusi kandidat berdasarkan tahapan proses saat ini.</p></div><span class="dashboard-panel-icon recruitment"><i data-lucide="user-round-search"></i></span></div><div class="section-body">${renderBars(d.recruitmentStages,8)}<div class="dashboard-panel-foot"><span>${fmtNumber(d.candidatesPractical||0)} kandidat sudah praktik</span><span>${fmtNumber(d.orientationActive||0)} orientasi aktif</span></div><button class="dashboard-inline-link" data-nav="recruitmentMonitoring">Buka Monitoring Rekrutmen <i data-lucide="arrow-right"></i></button></div></section>
+      <section class="card dashboard-panel"><div class="section-head"><div><span class="dashboard-panel-kicker">TRAINING MANAGEMENT</span><h2>Status Peserta Training</h2><p>Komposisi status pada Master Data Training.</p></div><span class="dashboard-panel-icon training"><i data-lucide="graduation-cap"></i></span></div><div class="section-body">${renderBars({'Continue':d.trainingContinue||0,'Close':d.trainingClose||0,'Hold':d.trainingHold||0,'Cancel':d.trainingCancel||0},6)}<div class="dashboard-panel-foot"><span>${fmtNumber(d.attendanceRecords||0)} catatan kehadiran</span><span>${fmtNumber(d.trainingPrograms||0)} program</span></div><button class="dashboard-inline-link" data-nav="trainingMonitoring">Buka Monitoring Training <i data-lucide="arrow-right"></i></button></div></section>
+      <section class="card dashboard-panel"><div class="section-head"><div><span class="dashboard-panel-kicker">EMPLOYEE DEVELOPMENT</span><h2>Pengembangan Karyawan</h2><p>Ringkasan Induksi, Mentoring, dan Simulator.</p></div><span class="dashboard-panel-icon development"><i data-lucide="brain-circuit"></i></span></div><div class="section-body">${renderBars({'Induksi':v.inductionTotal||0,'Mentoring':v.mentoringMasterTotal||0,'Simulator':v.simulatorTotal||0},6)}<div class="dashboard-stat-strip"><div><strong>${Number(v.inductionScoredCount||0)>0?Number(v.inductionAverageScore||0).toFixed(2):'Belum ada nilai'}</strong><small>Rata-rata nilai induksi</small></div><div><strong>${Number(v.mentoringAverageScore||0).toFixed(2)}</strong><small>Rata-rata mentoring</small></div></div><button class="dashboard-inline-link" data-nav="v2_induction">Buka Induksi Karyawan <i data-lucide="arrow-right"></i></button></div></section>
+      <section class="card dashboard-panel"><div class="section-head"><div><span class="dashboard-panel-kicker">SIMPER MANAGEMENT</span><h2>Monitoring SIMPER</h2><p>Pendaftaran dan data pemegang SIMPER pada sistem.</p></div><span class="dashboard-panel-icon simper"><i data-lucide="badge-check"></i></span></div><div class="section-body">${renderBars({'Pendaftaran LV/BUS':v.simperRegistrationTotal||0,'Pemegang LV/BUS':v.simperHoldersTotal||0,'Moving & Instruktur':v.simperMovingTotal||0},6)}<div class="dashboard-panel-foot"><span>${fmtNumber(d.v2?.simperRegistrationByStatus?.Continue||0)} proses SIMPER LV/BUS continue</span><span>${fmtNumber(d.v2?.simperMovingByStatus?.Continue||0)} Moving continue</span></div><button class="dashboard-inline-link" data-nav="v2_monitor_simper_moving">Buka Monitoring SIMPER Moving <i data-lucide="arrow-right"></i></button></div></section>
+    </div>
+
+    <div class="dashboard-lower-grid">
+      <section class="card dashboard-panel dashboard-latest-panel"><div class="section-head"><div><span class="dashboard-panel-kicker">LATEST INDUCTION</span><h2>Induksi Karyawan Terbaru</h2><p>Catatan induksi paling baru dari Master List.</p></div><button class="btn btn-outline btn-small" data-nav="v2_induction">Lihat Master List <i data-lucide="arrow-right"></i></button></div><div class="section-body">${inductionLatestHtml}</div></section>
+      <section class="card dashboard-panel dashboard-quick-panel"><div class="section-head"><div><span class="dashboard-panel-kicker">QUICK ACCESS</span><h2>Akses Cepat Modul</h2><p>Langsung menuju area kerja yang sering digunakan.</p></div></div><div class="dashboard-quick-list">
+        ${quick('employees','users','Master Data Karyawan','Data sumber MP PT.GPE')}
+        ${quick('v2_induction','clipboard-check','Induksi Karyawan','Assessment & sertifikat')}
+        ${quick('v2_mentoring','users-round','Mentoring Karyawan','Monitoring kompetensi')}
+        ${quick('v2_simper_moving','truck','Pendaftaran SIMPER Moving','Moving & Instruktur')}
+      </div></section>
+    </div>
+    <div class="dashboard-latest-candidates card"><div class="section-head"><div><span class="dashboard-panel-kicker">RECRUITMENT PIPELINE</span><h2>Kandidat Terbaru</h2><p>Daftar kandidat dengan aktivitas proses terakhir.</p></div><button class="btn btn-outline btn-small" data-nav="recruitmentMonitoring">Lihat Monitoring <i data-lucide="arrow-right"></i></button></div><div class="section-body">${tableCard(latestCandidateRows,[
+      {label:'ID Kandidat',key:'candidateId',render:r=>`<span class="cell-primary">${esc(r.candidateId)}</span>`},
+      {label:'Nama Kandidat',key:'name',render:r=>`<span class="cell-primary">${esc(r.name)}</span><div class="cell-muted">${esc(r.position)}</div>`},
+      {label:'Tanggal Interview',key:'interviewDate',render:r=>dateLabel(r.interviewDate)},
+      {label:'Progress',key:'progress',render:r=>recruitmentProgressPill(r)}
+    ],r=>`<div class="mobile-record"><div class="mobile-record-head"><div><div class="mobile-record-title">${esc(r.name)}</div><div class="mobile-record-meta">${esc(r.candidateId)} · ${esc(r.position)}</div></div>${recruitmentProgressPill(r)}</div><div class="mobile-record-grid"><div><label>Tanggal Interview</label><span>${dateLabel(r.interviewDate)}</span></div></div></div>`, 'Belum ada kandidat','Kandidat yang didaftarkan akan tampil pada bagian ini.')}</div></div>
+    ${readinessCard}`;
+  refreshIcons();
+}
+
+async function renderEmployees() {
+  const data = await apiCall('listEmployees',{search:appState.employeeSearch,page:appState.employeePage,pageSize:25,sortBy:appState.employeeSortBy,sortDir:appState.employeeSortDir});
+  const rows = data.rows;
+  const headers = [
+    {label:'No.',width:6,align:'center',render:r=>fmtNumber(r['No.'])},
+    {label:'NIK',width:16,render:r=>`<span class="cell-primary">${esc(r.NIK)}</span>`},
+    {label:'Nama Karyawan',width:25,render:r=>`<span class="cell-primary">${esc(r['Nama Karyawan'])}</span>`},
+    {label:'Departemen',width:20,render:r=>esc(r.Departemen)},
+    {label:'Jabatan Akhir',width:33,render:r=>esc(r['Jabatan Akhir'])}
+  ];
+  document.getElementById('pageContent').innerHTML = pageHeading('employees', `<button class="btn btn-outline" data-action="refresh-page"><i data-lucide="refresh-cw"></i> Refresh</button>`) +
+    `<div class="notice info" style="margin-bottom:14px"><i data-lucide="database"></i><div>Data dibaca dari tab <strong>MP PT.GPE</strong>. Klik baris karyawan untuk melihat detail. Pembaruan tersedia sesuai izin write-back pemilik Master Data.</div></div>
+    <div class="card"><div class="section-head"><div><h2>Daftar Karyawan</h2><p>${fmtNumber(data.total)} data karyawan pada sumber master.</p></div><span class="pill">Master Reference</span></div>
+      <div class="section-body">
+        <div class="master-filter-panel">
+          <div class="master-filter-grid">
+            <div class="master-filter-search"><label class="field-label" for="employeeSearch">Cari Karyawan</label><div class="search-box"><i data-lucide="search"></i><input id="employeeSearch" class="search-input" value="${esc(appState.employeeSearch)}" aria-label="Cari data karyawan berdasarkan NIK, nama, departemen, atau jabatan" placeholder="Ketik NIK, nama, departemen, atau jabatan..."></div></div>
+            <div><label class="field-label" for="employeeSortBy">Urutkan Berdasarkan</label><select id="employeeSortBy" class="field-select" aria-label="Urutkan karyawan">${optionsHtml([{value:"Nama Karyawan",label:"Nama Karyawan"},{value:"NIK",label:"NIK"},{value:"Departemen",label:"Departemen"},{value:"Jabatan Akhir",label:"Jabatan Akhir"}],appState.employeeSortBy)}</select></div>
+            <div><label class="field-label" for="employeeSortDir">Arah Pengurutan</label><select id="employeeSortDir" class="field-select" aria-label="Arah urutan">${optionsHtml([{value:"asc",label:"A–Z / Kecil–Besar"},{value:"desc",label:"Z–A / Besar–Kecil"}],appState.employeeSortDir)}</select></div>
+          </div>
+          <div class="master-filter-foot"><span><i data-lucide="mouse-pointer-click"></i> Klik satu baris untuk membuka detail karyawan.</span><span>${appState.init.employeeWritebackEnabled ? '<i data-lucide="pencil"></i> Pembaruan diizinkan' : '<i data-lucide="lock"></i> Sumber master dalam mode baca'}</span></div>
+        </div>
+      </div>
+      ${tableCard(rows,headers,r=>`<div class="mobile-record"><div class="mobile-record-head"><div><div class="mobile-record-title">${esc(r['Nama Karyawan'])}</div><div class="mobile-record-meta">${esc(r.NIK)}</div></div><span class="pill neutral">Karyawan</span></div><div class="mobile-record-grid"><div><label>Departemen</label><span>${esc(r.Departemen)}</span></div><div><label>Jabatan Akhir</label><span>${esc(r['Jabatan Akhir'])}</span></div></div><div class="mobile-open-hint"><i data-lucide="arrow-up-right"></i> Ketuk untuk melihat detail</div></div>`, 'Data karyawan tidak ditemukan','Periksa kata kunci pencarian atau pastikan tab MP PT.GPE berisi data.',{action:'view-employee',key:'NIK',datasetKey:'nik',label:r=>`Lihat detail karyawan ${r['Nama Karyawan']}`} )}
+      ${pagination(data.total,data.page,data.pageSize,'employee-page')}
+    </div>`;
+  document.getElementById('employeeSearch').addEventListener('input', debounce(async e=>{appState.employeeSearch=e.target.value;appState.employeePage=1;await renderEmployees();},350));
+  document.getElementById('employeeSortBy').addEventListener('change',async e=>{appState.employeeSortBy=e.target.value;appState.employeePage=1;await renderEmployees();});
+  document.getElementById('employeeSortDir').addEventListener('change',async e=>{appState.employeeSortDir=e.target.value;appState.employeePage=1;await renderEmployees();});
+  refreshIcons();
+}
+
+function dateInputValue(value) {
+  const text=String(value||'').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+  let match=text.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+  if (match) return `${match[3]}-${String(match[2]).padStart(2,'0')}-${String(match[1]).padStart(2,'0')}`;
+  const parsed=new Date(text);
+  return !Number.isNaN(parsed.getTime()) ? `${parsed.getFullYear()}-${String(parsed.getMonth()+1).padStart(2,'0')}-${String(parsed.getDate()).padStart(2,'0')}` : '';
+}
+
+async function viewEmployee(nik, edit=false) {
+  try {
+    const d = await apiCall('getEmployeeDetail',nik);
+    const keys = Object.keys(d);
+    if (edit && !appState.init.employeeWritebackEnabled) {
+      showModal('Edit Master Data Karyawan',`<div class="notice"><i data-lucide="info"></i><div>Fitur edit dinonaktifkan karena keputusan write-back ke tab MP PT.GPE belum disetujui. Data hanya dapat dilihat agar sumber master tidak berubah tanpa persetujuan.</div></div>`);
+      return;
+    }
+    const body = edit ? `<form id="employeeEditForm"><div class="notice info" style="margin-bottom:13px"><i data-lucide="shield-check"></i><div>Perubahan akan ditulis langsung ke tab MP PT.GPE.</div></div><div class="form-grid">${keys.filter(k=>k!=='NIK').map(k=>{const isDate=['DOH','Resign Date','Tanggal Lahir'].includes(k);const value=isDate?dateInputValue(d[k]):(d[k]||'');return formField(k,k,inputText(k,value,`Masukkan ${k}`,isDate?'date':'text'));}).join('')}</div></form>` : `<div class="detail-grid">${keys.map(k=>`<div class="detail-item"><label>${esc(k)}</label><span>${esc(d[k] || '—')}</span></div>`).join('')}</div>`;
+    const footer = edit ? `<button class="btn btn-outline" data-action="close-modal">Batal</button><button class="btn btn-primary" data-action="save-employee" data-nik="${esc(nik)}">Simpan Perubahan</button>` : `${appState.init.employeeWritebackEnabled ? `<button class="btn btn-primary" data-action="edit-employee" data-nik="${esc(nik)}"><i data-lucide="pencil"></i> Ubah Data</button>` : `<button class="btn btn-outline" disabled title="Write-back belum diaktifkan oleh pemilik MP PT.GPE"><i data-lucide="lock"></i> Ubah Data Dinonaktifkan</button>`}<button class="btn btn-outline" data-action="close-modal">Tutup</button>`;
+    showModal(edit?'Edit Master Data Karyawan':'Detail Karyawan · '+nik,body,footer);
+  } catch(err){toast(err.message,'error');}
+}
+
+async function renderVersatility() {
+  const data = await apiCall('listVersatility',{search:appState.versatilitySearch,page:appState.versatilityPage,pageSize:25,sortBy:appState.versatilitySortBy,sortDir:appState.versatilitySortDir});
+  const rows = data.rows;
+  const activeUnits = row => (row.Versatility || []).filter(v => String(v.value == null ? '' : v.value).trim() !== '');
+  const renderAbility = row => {
+    const units = activeUnits(row);
+    return units.length ? `<div class="ability-summary">${units.map(v=>`<span class="ability-chip" title="${esc(v.unit)}: ${esc(v.value)}"><strong>${esc(v.unit)}</strong><span>${esc(v.value)}</span></span>`).join('')}</div>` : '<span class="text-muted">Belum ada kemampuan tercatat</span>';
+  };
+  const headers = [
+    {label:'NIK',width:16,render:r=>`<span class="cell-primary">${esc(r.NIK)}</span>`},
+    {label:'Nama',width:21,render:r=>`<span class="cell-primary">${esc(r.Nama)}</span>`},
+    {label:'Departemen',width:16,render:r=>esc(r.Departemen)},
+    {label:'Jabatan',width:21,render:r=>esc(r.Jabatan)},
+    {label:'Versatility',width:26,render:renderAbility}
+  ];
+  document.getElementById('pageContent').innerHTML = pageHeading('versatility',`<button class="btn btn-outline" data-action="refresh-page"><i data-lucide="refresh-cw"></i> Refresh</button>`) +
+    `<div class="card"><div class="section-head"><div><h2>Data Versatility Karyawan</h2><p>Menampilkan NIK, nama, departemen, jabatan, dan Versatility Karyawan.</p></div></div>
+    <div class="section-body"><div class="master-filter-panel">
+      <div class="master-filter-grid versatility-filter-grid">
+        <div class="master-filter-search"><label class="field-label" for="versatilitySearch">Cari Karyawan / Unit</label><div class="search-box"><i data-lucide="search"></i><input id="versatilitySearch" class="search-input" value="${esc(appState.versatilitySearch)}" aria-label="Cari data versatility berdasarkan NIK, nama, departemen, atau jabatan" placeholder="Ketik NIK, nama, departemen, jabatan, atau unit..."></div></div>
+        <div><label class="field-label" for="versatilitySortBy">Urutkan Berdasarkan</label><select id="versatilitySortBy" class="field-select" aria-label="Urutkan versatility">${optionsHtml([{value:"Nama",label:"Nama"},{value:"NIK",label:"NIK"},{value:"Departemen",label:"Departemen"},{value:"Jabatan",label:"Jabatan"},{value:"Jumlah Versty",label:"Jumlah Versatility"}],appState.versatilitySortBy)}</select></div>
+        <div><label class="field-label" for="versatilitySortDir">Arah Pengurutan</label><select id="versatilitySortDir" class="field-select" aria-label="Arah urutan">${optionsHtml([{value:"asc",label:"A–Z / Kecil–Besar"},{value:"desc",label:"Z–A / Besar–Kecil"}],appState.versatilitySortDir)}</select></div>
+      </div>
+      <div class="master-filter-foot"><span><i data-lucide="mouse-pointer-click"></i> Klik baris untuk melihat dan mengubah detail versatility.</span><span>${appState.init.versatilityWritebackEnabled ? '<i data-lucide="pencil"></i> Pembaruan diizinkan' : '<i data-lucide="lock"></i> Sumber master dalam mode baca'}</span></div>
+    </div></div>
+    ${tableCard(rows,headers,r=>`<div class="mobile-record"><div class="mobile-record-head"><div><div class="mobile-record-title">${esc(r.Nama)}</div><div class="mobile-record-meta">${esc(r.NIK)} · ${esc(r.Departemen)}</div></div><span class="pill">${activeUnits(r).length} Unit</span></div><div class="mobile-record-grid"><div><label>Jabatan</label><span>${esc(r.Jabatan)}</span></div></div><div class="mobile-record-abilities">${renderAbility(r)}</div><div class="mobile-open-hint"><i data-lucide="arrow-up-right"></i> Ketuk untuk melihat detail dan mengubah data</div></div>`, 'Data versatility tidak ditemukan','Periksa tab Versatility Karyawan dan kesesuaian NIK.',{action:'view-versatility',key:'NIK',datasetKey:'nik',label:r=>`Lihat detail versatility ${r.Nama}`} )}
+    ${pagination(data.total,data.page,data.pageSize,'versatility-page')}</div>`;
+  document.getElementById('versatilitySearch').addEventListener('input',debounce(async e=>{appState.versatilitySearch=e.target.value;appState.versatilityPage=1;await renderVersatility();},350));
+  document.getElementById('versatilitySortBy').addEventListener('change',async e=>{appState.versatilitySortBy=e.target.value;appState.versatilityPage=1;await renderVersatility();});
+  document.getElementById('versatilitySortDir').addEventListener('change',async e=>{appState.versatilitySortDir=e.target.value;appState.versatilityPage=1;await renderVersatility();});
+  refreshIcons();
+}
+
+async function viewVersatility(nik, edit=false) {
+  try {
+    const data = await apiCall('listVersatility',{search:nik,page:1,pageSize:100});
+    const item = data.rows.find(r=>String(r.NIK)===String(nik));
+    if (!item) return toast('Data versatility tidak ditemukan.','error');
+    const fields = item.VersatilityFields || data.abilityFields || (item.Versatility||[]).map(v=>v.unit);
+    const valueMap = Object.fromEntries((item.Versatility||[]).map(v=>[v.unit,v.value]));
+    if (edit && !appState.init.versatilityWritebackEnabled) {
+      showModal('Ubah Versatility · '+item.Nama,`<div class="notice"><i data-lucide="lock"></i><div>Perubahan ke tab Versatility Karyawan belum diaktifkan. Pemilik data perlu menyetujui write-back dan mengatur Script Property <strong>GTCMS_ENABLE_VERSATILITY_WRITEBACK</strong> menjadi <strong>true</strong>.</div></div>`,`<button class="btn btn-primary" data-action="close-modal">Tutup</button>`);
+      return;
+    }
+    if (edit) {
+      const controls = fields.map((field,index)=>`<div class="form-field"><label class="field-label" for="versatilityField${index}">${esc(field)}</label><input class="field-control" id="versatilityField${index}" name="${esc(field)}" type="text" value="${esc(valueMap[field]||'')}" placeholder="Isi nilai kemampuan / kosongkan jika tidak berlaku"></div>`).join('');
+      const body = `<div class="notice info" style="margin-bottom:14px"><i data-lucide="shield-check"></i><div>NIK, Nama, Departemen, dan Jabatan merupakan identitas referensi. Form ini hanya mengubah kolom Versatility Karyawan.</div></div><div class="detail-grid"><div class="detail-item"><label>NIK</label><span>${esc(item.NIK)}</span></div><div class="detail-item"><label>Nama</label><span>${esc(item.Nama)}</span></div></div><form id="versatilityEditForm"><div class="form-section-title" style="margin-top:16px">Detail Kemampuan Unit</div><div class="form-grid">${controls}</div></form>`;
+      showModal('Ubah Versatility · '+item.Nama,body,`<button class="btn btn-outline" data-action="close-modal">Batal</button><button class="btn btn-primary" data-action="save-versatility" data-nik="${esc(nik)}">Simpan Perubahan</button>`);
+      return;
+    }
+    const active = (item.Versatility||[]).filter(v=>String(v.value==null?'':v.value).trim()!=='');
+    const list = active.map(v=>`<div class="detail-item"><label>${esc(v.unit)}</label><span>${esc(v.value)}</span></div>`).join('');
+    const body = `<div class="detail-grid"><div class="detail-item"><label>NIK</label><span>${esc(item.NIK)}</span></div><div class="detail-item"><label>Nama</label><span>${esc(item.Nama)}</span></div><div class="detail-item"><label>Departemen</label><span>${esc(item.Departemen)}</span></div><div class="detail-item"><label>Jabatan</label><span>${esc(item.Jabatan)}</span></div></div><h4 class="card-title" style="margin:15px 0 4px">Versatility Karyawan</h4><div class="detail-grid">${list || '<div class="field-help">Belum ada nilai kemampuan yang tercatat.</div>'}</div>`;
+    const footer = `${appState.init.versatilityWritebackEnabled ? `<button class="btn btn-primary" data-action="edit-versatility" data-nik="${esc(nik)}"><i data-lucide="pencil"></i> Ubah Data</button>` : `<button class="btn btn-outline" disabled title="Write-back belum diaktifkan oleh pemilik data"><i data-lucide="lock"></i> Ubah Data Dinonaktifkan</button>`}<button class="btn btn-outline" data-action="close-modal">Tutup</button>`;
+    showModal('Versatility · '+item.Nama,body,footer);
+  } catch(err) { toast(err.message || String(err),'error'); }
+}
+
+function debounce(fn, wait) { let timer; return (...args)=>{clearTimeout(timer);timer=setTimeout(()=>fn(...args),wait);}; }
+
+async function renderCandidates() {
+  const [rows, overviewData] = await Promise.all([
+    apiCall('getCandidateRecords'),
+    apiCall('getCandidateRegistrationOverview')
+  ]);
+  appState.candidateRows = rows;
+  const tab = appState.candidateTab;
+  const tabButtons = `<div class="tab-row">
+    <button class="tab-button ${tab==='interview'?'active':''}" data-action="candidate-tab" data-tab="interview">Interview & Berkas</button>
+    <button class="tab-button ${tab==='practical'?'active':''}" data-action="candidate-tab" data-tab="practical">Tes Praktik</button>
+    <button class="tab-button ${tab==='card'?'active':''}" data-action="candidate-tab" data-tab="card">Kartu Orientasi</button>
+    <button class="tab-button ${tab==='refresh'?'active':''}" data-action="candidate-tab" data-tab="refresh">Refresh Karyawan Baru</button>
+  </div>`;
+  let form = '';
+  if (tab === 'interview') form = renderInterviewForm();
+  if (tab === 'practical') form = renderPracticalForm(rows);
+  if (tab === 'card') form = renderOrientationCardForm(rows);
+  if (tab === 'refresh') form = renderRefreshForm(rows);
+  const recent = rows.slice(0,8);
+  const stageCounts = overviewData.stages || {};
+  const currentProgress = overviewData.currentProgress || {};
+  const overview = `<section class="overview-panel" aria-label="Overview pendaftaran calon karyawan">
+    <div class="overview-panel-head"><div><span class="eyebrow">Recruitment Overview</span><h2>Ringkasan Pendaftaran Calon Karyawan</h2><p>Ringkasan jumlah kandidat, perkembangan proses, hasil seleksi, dan posisi pelamar.</p></div><span class="pill">Data terkini</span></div>
+    <div class="grid grid-4 overview-metrics">${metricCard('Total Kandidat',overviewData.total,'users','Seluruh kandidat aktif')}${metricCard('Tahap Interview',stageCounts['Interview & Verifikasi Berkas']||0,'clipboard-list','Kandidat pada tahap awal','metric-blue')}${metricCard('Orientasi Aktif',overviewData.activeOrientation||0,'hard-hat','Sudah refresh, belum close','metric-gold')}${metricCard('Close Orientasi',overviewData.closedOrientation||0,'check-circle-2','Orientasi selesai','metric-green')}</div>
+    <div class="grid grid-2 overview-charts"><div class="card"><div class="section-head"><div><h2>Distribusi Progress Terakhir</h2><p>Posisi proses terkini setiap kandidat.</p></div></div><div class="section-body">${renderBars(currentProgress,8)}</div></div>
+    <div class="card"><div class="section-head"><div><h2>Kandidat pada Setiap Tahapan</h2><p>Jumlah kandidat yang telah menjalani proses tersebut.</p></div></div><div class="section-body">${renderBars(stageCounts,8)}</div></div>
+    <div class="card"><div class="section-head"><div><h2>Kandidat Berdasarkan Posisi</h2><p>Distribusi jabatan pelamar.</p></div></div><div class="section-body">${renderBars(overviewData.byPosition,14)}</div></div>
+    <div class="card"><div class="section-head"><div><h2>Hasil Interview</h2><p>Komposisi hasil seleksi interview.</p></div></div><div class="section-body">${renderBars(overviewData.interviewResults,4)}</div></div>
+    <div class="card"><div class="section-head"><div><h2>Hasil Tes Praktik</h2><p>Komposisi hasil tes praktik.</p></div></div><div class="section-body">${renderBars(overviewData.practicalResults,4)}</div></div></div>
+  </section>`;
+  document.getElementById('pageContent').innerHTML = pageHeading('candidates') + overview + tabButtons +
+    `<div class="card"><div class="section-head"><div><h2>${tab==='interview'?'Interview & Verifikasi Berkas':tab==='practical'?'Tes Praktik':tab==='card'?'Pengajuan Kartu Orientasi':'Refresh Karyawan Baru'}</h2><p>Data antarproses terhubung melalui ID Kandidat.</p></div><span class="pill">${fmtNumber(rows.length)} Kandidat</span></div><div class="section-body">${form}</div></div>
+    <div class="card section-card"><div class="section-head"><div><h2>Monitoring Kandidat Terbaru</h2><p>Ringkasan progres dan akses riwayat proses.</p></div><button class="btn btn-blue btn-small" data-nav="recruitmentMonitoring">Buka Monitoring <i data-lucide="arrow-right"></i></button></div>
+    ${tableCard(recent,[
+      {label:'ID Kandidat',render:r=>`<span class="cell-primary">${esc(r.candidateId)}</span>`},
+      {label:'Nama',render:r=>`<span class="cell-primary">${esc(r.name)}</span><div class="cell-muted">${esc(r.position)}</div>`},
+      {label:'Hasil Tes Praktik',render:r=>r.practicalResult?statusPill(r.practicalResult):'<span class="pill neutral">Belum Tes</span>'},
+      {label:'Progress',render:r=>recruitmentProgressPill(r)},
+      {label:'Action',render:r=>`<button class="icon-action" data-action="candidate-detail" data-id="${esc(r.candidateId)}"><i data-lucide="eye"></i></button>`}
+    ],r=>`<div class="mobile-record"><div class="mobile-record-head"><div><div class="mobile-record-title">${esc(r.name)}</div><div class="mobile-record-meta">${esc(r.candidateId)} · ${esc(r.position)}</div></div>${recruitmentProgressPill(r)}</div><div class="mobile-record-grid"><div><label>Hasil Tes Praktik</label><span>${esc(r.practicalResult||'Belum Tes')}</span></div><div><label>Interview</label><span>${dateLabel(r.interviewDate)}</span></div></div><div class="mobile-record-actions"><button class="btn btn-blue btn-small" data-action="candidate-detail" data-id="${esc(r.candidateId)}">Lihat Riwayat</button></div></div>`, 'Belum ada kandidat','Mulai dari proses Interview & Verifikasi Berkas.')}
+    </div>`;
+  bindCandidateForms(); refreshIcons();
+}
+
+function renderInterviewForm() {
+  return `<form id="interviewForm"><div class="form-grid">
+    ${formField('Nama Lengkap','fullName',inputText('fullName','','Nama lengkap kandidat'),true)}
+    ${formField('Posisi Pelamar','position',selectField('position',appState.init.options.positions),true)}
+    ${formField('Tanggal Interview','interviewDate',inputText('interviewDate',today(),'','date'),true)}
+    ${formField('Kategori Rekrutmen','recruitmentCategory',selectField('recruitmentCategory',appState.init.options.recruitmentCategories),true)}
+    ${formField('Penempatan Jobsite','jobsite',selectField('jobsite',appState.init.options.jobsites),true)}
+    ${formField('Nilai Teori','theoryScore',inputText('theoryScore','','Masukkan nilai','number','step="any"'),false,'Skala nilai mengikuti ketentuan evaluasi yang berlaku.')}
+    ${formField('Hasil Interview','interviewResult',selectField('interviewResult',['Lulus','Tidak Lulus']),true)}
+    ${formField('Remarks','remarks',`<textarea class="field-textarea" id="remarks" name="remarks" placeholder="Catatan interview atau verifikasi berkas"></textarea>`)}
+  </div><div class="form-actions"><button class="btn btn-primary" type="submit"><i data-lucide="save"></i> Simpan Interview</button></div></form>`;
+}
+function renderPracticalForm(rows) {
+  const eligible = rows.filter(r=>r.interviewDate);
+  return `<form id="practicalForm"><div class="form-grid">
+    ${formField('Nama Kandidat','candidateId',selectField('candidateId',eligible.map(r=>({value:r.candidateId,label:`${r.name} · ${r.candidateId}`}))),true)}
+    <div class="form-field full" id="candidateAutoInfo"><div class="field-help">Pilih kandidat untuk menampilkan posisi, tanggal interview, kategori rekrutmen, dan jobsite secara otomatis.</div></div>
+    ${formField('Tanggal Tes Praktik','testDate',inputText('testDate',today(),'','date'),true)}
+    ${formField('Nilai Tes Praktik','score',inputText('score','','Masukkan nilai','number','step="any"'))}
+    ${formField('Hasil Tes Praktik','result',selectField('result',['Lulus','Tidak Lulus']),true)}
+    <div class="form-field full"><label class="field-label">Pilih Versatility Unit <span class="required">*</span></label><div class="notice info" style="margin-bottom:8px"><i data-lucide="list-checks"></i><div>Pilih satu atau lebih unit yang diuji. Tahan tombol Ctrl (desktop) atau gunakan pilihan satu per satu pada perangkat mobile.</div></div>${pillSelect('versatility',appState.init.options.practicalVersatility)}<div class="field-help">Pilihan versatility akan menjadi referensi pada Monitoring Rekrutmen.</div></div>
+  </div><div class="form-actions"><button class="btn btn-primary" type="submit"><i data-lucide="save"></i> Simpan Tes Praktik</button></div></form>`;
+}
+function renderOrientationCardForm(rows) {
+  const eligible = rows.filter(r=>r.practicalResult==='Lulus');
+  const existing = rows.filter(r=>r.orientationProgress);
+  return `<form id="orientationCardForm"><div class="notice info" style="margin-bottom:13px"><i data-lucide="shield-check"></i><div>Hanya kandidat dengan hasil Tes Praktik <strong>Lulus</strong> yang dapat diajukan ke proses Kartu Orientasi.</div></div><div class="form-grid">
+    ${formField('Nama Kandidat','candidateId',selectField('candidateId',eligible.map(r=>({value:r.candidateId,label:`${r.name} · ${r.candidateId}`}))),true)}
+    <div class="form-field full" id="candidateAutoInfo"><div class="field-help">Informasi kandidat akan terisi otomatis setelah dipilih.</div></div>
+    ${formField('NI Karyawan','employeeNik',inputText('employeeNik','','Contoh: 82.0225.1111'),true)}
+    ${formField('No. BAST','bastNumber',inputText('bastNumber','','Contoh: BAST/GPE/107/XII/2026'),true)}
+    ${formField('Tanggal Pengajuan','requestDate',inputText('requestDate',today(),'','date'),true)}
+    ${formField('Progress','progress',selectField('progress',appState.init.options.orientationProgress,'Pengajuan Admin'),true)}
+  </div><div class="form-actions"><button class="btn btn-primary" type="submit"><i data-lucide="send"></i> Simpan Pengajuan</button></div></form>
+  <div style="margin-top:18px"><h3 class="card-title" style="margin-bottom:10px">Monitoring Progress Kartu Orientasi</h3>${existing.length?existing.map(r=>`<div class="attendance-row"><div class="attendance-name-block"><div class="attendance-name">${esc(r.name)}</div><div class="attendance-sub">${esc(r.candidateId)} · ${esc(r.nik||'NI belum tersedia')}</div></div><div><span class="field-help">Progress</span></div><div class="attendance-fields"><select class="status-select" data-card-progress="${esc(r.candidateId)}">${optionsHtml(appState.init.options.orientationProgress,r.orientationProgress)}</select></div><div class="attendance-save"><button class="btn btn-blue btn-small" data-action="save-card-progress" data-id="${esc(r.candidateId)}">Update</button></div></div>`).join(''):`<div class="empty-state"><i data-lucide="clipboard-list"></i><strong>Belum ada pengajuan kartu orientasi</strong><span>Data pengajuan akan tampil pada bagian ini.</span></div>`}</div>`;
+}
+function renderRefreshForm(rows) {
+  const eligible = rows.filter(r=>r.orientationProgress==='Terbit Kartu Orientasi');
+  return `<form id="refreshForm"><div class="notice info" style="margin-bottom:13px"><i data-lucide="check-circle-2"></i><div>Refresh hanya tersedia bagi kandidat yang progress Kartu Orientasinya sudah <strong>Terbit Kartu Orientasi</strong>.</div></div><div class="form-grid">
+    ${formField('Nama Kandidat','candidateId',selectField('candidateId',eligible.map(r=>({value:r.candidateId,label:`${r.name} · ${r.candidateId}`}))),true)}
+    <div class="form-field full" id="candidateAutoInfo"><div class="field-help">Posisi dan NI karyawan akan ditarik otomatis dari proses sebelumnya.</div></div>
+    ${formField('Tanggal Refresh','refreshDate',inputText('refreshDate',today(),'','date'),true)}
+    ${formField('Lokasi Orientasi','location',selectField('location',appState.init.options.refreshLocations),true)}
+    ${formField('Nilai Refresh','score',inputText('score','','Masukkan nilai','number','step="any"'))}
+  </div><div class="form-actions"><button class="btn btn-primary" type="submit"><i data-lucide="save"></i> Simpan Refresh</button></div></form>`;
+}
+function candidateAutoInfo(row, stage) {
+  if (!row) return `<div class="field-help">Pilih kandidat untuk menampilkan data otomatis.</div>`;
+  return `<div class="notice info"><i data-lucide="user-check"></i><div><strong>${esc(row.name)}</strong><br>ID Kandidat: ${esc(row.candidateId)} · Posisi: ${esc(row.position)}<br>Tanggal Interview: ${dateLabel(row.interviewDate)} · Kategori: ${esc(row.recruitmentCategory||'—')} · Jobsite: ${esc(row.jobsite||'—')} ${stage==='refresh'?`<br>NI Karyawan: ${esc(row.nik||'—')}`:''}</div></div>`;
+}
+function bindStageCandidateInfo() {
+  const select = document.querySelector('#practicalForm #candidateId, #orientationCardForm #candidateId, #refreshForm #candidateId');
+  if (!select) return;
+  const stage = select.closest('form').id==='refreshForm'?'refresh':'candidate';
+  const host = document.getElementById('candidateAutoInfo');
+  const update = () => { const row=appState.candidateRows.find(r=>r.candidateId===select.value); if(host){host.innerHTML=candidateAutoInfo(row,stage);refreshIcons();} };
+  select.addEventListener('change', update); update();
+}
+function bindCandidateForms() {
+  bindStageCandidateInfo();
+  bindSubmit('interviewForm',async fd=>{
+    const result=await apiCall('saveCandidateInterview',{fullName:fd.get('fullName'),position:fd.get('position'),interviewDate:fd.get('interviewDate'),recruitmentCategory:fd.get('recruitmentCategory'),jobsite:fd.get('jobsite'),theoryScore:fd.get('theoryScore'),interviewResult:fd.get('interviewResult'),remarks:fd.get('remarks')});
+    toast(result.message+' ID Kandidat: '+result.candidateId); appState.candidateTab='practical'; await renderCandidates();
+  });
+  bindSubmit('practicalForm',async fd=>{
+    const form=document.getElementById('practicalForm');
+    const result=await apiCall('savePracticalTest',{candidateId:fd.get('candidateId'),testDate:fd.get('testDate'),score:fd.get('score'),result:fd.get('result'),versatility:selectedValues(form.elements.versatility)});
+    toast(result.message); appState.candidateTab='card'; await renderCandidates();
+  });
+  bindSubmit('orientationCardForm',async fd=>{
+    const result=await apiCall('saveOrientationCard',{candidateId:fd.get('candidateId'),employeeNik:fd.get('employeeNik'),bastNumber:fd.get('bastNumber'),requestDate:fd.get('requestDate'),progress:fd.get('progress')});
+    toast(result.message); await renderCandidates();
+  });
+  bindSubmit('refreshForm',async fd=>{
+    const result=await apiCall('saveNewEmployeeRefresh',{candidateId:fd.get('candidateId'),refreshDate:fd.get('refreshDate'),location:fd.get('location'),score:fd.get('score')});
+    toast(result.message); await renderCandidates();
+  });
+}
+
+async function renderOrientationAttendance() {
+  const date = appState.orientationDate || today();
+  appState.orientationDate = date;
+  const [rows, overview] = await Promise.all([
+    appState.orientationTab==='attendance' ? apiCall('listOrientationAttendance',date) : apiCall('getOrientationCloseList'),
+    apiCall('getOrientationAttendanceOverview',date)
+  ]);
+  const tabs = `<div class="tab-row orientation-tabs"><button class="tab-button ${appState.orientationTab==='attendance'?'active':''}" data-action="orientation-tab" data-tab="attendance">Kehadiran</button><button class="tab-button ${appState.orientationTab==='close'?'active':''}" data-action="orientation-tab" data-tab="close">Close Orientasi</button></div>`;
+  let content='';
+  if (appState.orientationTab==='attendance') {
+    content = `<div class="orientation-datebar">
+        <div class="orientation-date-field"><label class="field-label" for="orientationDate">Tanggal Orientasi</label><input class="field-control" id="orientationDate" type="date" value="${esc(date)}"></div>
+        <button class="btn btn-blue orientation-date-submit" data-action="load-orientation-date"><i data-lucide="calendar-check"></i> Tampilkan Data</button>
+      </div>
+      ${rows.length?`<div class="orientation-attendance-list">${rows.map(r=>`<article class="orientation-attendance-card">
+        <div class="orientation-attendance-person">
+          <div class="orientation-person-top"><button type="button" class="attendance-name attendance-open-time" data-action="focus-attendance-time" data-id="${esc(r.candidateId)}">${esc(r.name)}</button><span class="orientation-status-chip ${r.status==='Hadir'?'is-present':r.status==='Belum Absen'?'is-pending':'is-other'}">${esc(r.status||'Belum Absen')}</span></div>
+          <div class="orientation-person-id">${esc(r.nik||'NI belum tersedia')} · ${esc(r.candidateId)}</div>
+          <div class="orientation-person-meta">${esc(r.position||'Posisi belum tersedia')}<span>•</span>${esc(r.versatility||'Versatility belum dicatat')}</div>
+          <div class="orientation-attended-day-chip"><i data-lucide="calendar-check"></i><strong>Orientasi Hari ke-${fmtNumber(r.orientationDay || r.attendedDays || 0)}</strong><span>${fmtNumber(r.orientationDay || r.attendedDays || 0)} kali hadir</span></div>
+        </div>
+        <div class="orientation-attendance-location">
+          <div class="orientation-control"><label for="att-site-${esc(r.candidateId)}">Site</label><select id="att-site-${esc(r.candidateId)}" class="status-select" data-att-site="${esc(r.candidateId)}"><option value="">Pilih Site</option>${optionsHtml(appState.init.options.orientationSites,r.site||'')}</select></div>
+          <div class="orientation-control"><label for="att-location-${esc(r.candidateId)}">Lokasi</label><select id="att-location-${esc(r.candidateId)}" class="status-select" data-att-location="${esc(r.candidateId)}">${optionsHtml(appState.init.options.refreshLocations,r.location||'')}</select></div>
+        </div>
+        <div class="orientation-attendance-inputs">
+          <div class="orientation-control"><label for="att-time-${esc(r.candidateId)}">Jam Pulang</label><input id="att-time-${esc(r.candidateId)}" type="time" data-att-time="${esc(r.candidateId)}" value="${esc(r.returnTime||'17:00')}"></div>
+          <div class="orientation-control"><label for="att-status-${esc(r.candidateId)}">Kehadiran</label><select id="att-status-${esc(r.candidateId)}" data-att-status="${esc(r.candidateId)}">${optionsHtml(appState.init.options.attendanceStatuses,r.status)}</select></div>
+        </div>
+        <div class="orientation-attendance-action"><button class="btn btn-primary" data-action="save-orientation-attendance" data-id="${esc(r.candidateId)}"><i data-lucide="save"></i> Simpan Kehadiran</button></div>
+      </article>`).join('')}</div>`:`<div class="empty-state"><i data-lucide="calendar-check"></i><strong>Tidak ada karyawan dalam orientasi aktif</strong><span>Karyawan muncul setelah proses Refresh Karyawan Baru dan sebelum Close Orientasi.</span></div>`}`;
+  } else {
+    content = rows.length ? `<div class="orientation-close-list">${rows.map(r=>`<article class="orientation-close-card">
+      <div class="orientation-close-person"><div class="orientation-close-person-name">${esc(r.name)}</div><div class="orientation-person-id">${esc(r.nik||'NI belum tersedia')} · ${esc(r.candidateId)}</div><div class="orientation-person-meta">${esc(r.position||'Posisi belum tersedia')}<span>•</span>${esc(r.versatility||'Versatility belum dicatat')}</div></div>
+      <div class="orientation-close-day"><strong>${fmtNumber(r.orientationDay)}</strong><span>Orientasi Hari ke-X</span><small>${r.lastAttendanceDate?'Terakhir Hadir '+dateLabel(r.lastAttendanceDate):'Belum ada kehadiran'}</small></div>
+      <div class="orientation-close-location"><span class="orientation-info-label">Site / Lokasi</span><strong>${esc(r.site||'Site belum dipilih')}</strong><span>${esc(r.location||'Lokasi belum diisi')}</span><small>Refresh ${dateLabel(r.refreshDate)}</small></div>
+      <div class="orientation-close-action"><button class="btn btn-gold" data-action="open-close-orientation" data-id="${esc(r.candidateId)}"><i data-lucide="flag"></i> Close Orientasi</button></div>
+    </article>`).join('')}</div>` : `<div class="empty-state"><i data-lucide="flag"></i><strong>Belum ada orientasi yang dapat ditutup</strong><span>Karyawan yang sudah refresh dan belum close akan muncul di sini.</span></div>`;
+  }
+  const statusCounts = overview ? (overview.statuses || overview.status || {}) : {};
+  const overviewCards = overview ? `<section class="overview-panel orientation-overview" aria-label="Overview kehadiran orientasi">
+    <div class="overview-panel-head"><div><span class="eyebrow">Orientation Overview</span><h2>Ringkasan Kehadiran Orientasi</h2><p>Rekap peserta dan status kehadiran pada ${dateLabel(overview.date || date)}.</p></div><span class="pill">${fmtNumber(overview.total)} Peserta</span></div>
+    <div class="grid grid-4 overview-metrics">${metricCard('Peserta Orientasi',overview.total,'users','Peserta aktif pada tanggal terpilih')}${metricCard('Hadir',overview.present,'user-check','Status Hadir','metric-green')}${metricCard('Belum Absen',overview.notMarked,'clock','Belum ada catatan kehadiran','metric-gold')}${metricCard('Status Lainnya',overview.other ?? (['Ijin','Sakit','Alpa','STB'].reduce((n,k)=>n+(statusCounts[k]||0),0)),'clipboard-list','Ijin, Sakit, Alpa, dan STB','metric-purple')}</div>
+    <div class="grid grid-2 overview-charts"><div class="card"><div class="section-head"><div><h2>Distribusi Status Kehadiran</h2><p>Hadir, belum absen, Ijin, Sakit, Alpa, dan STB.</p></div></div><div class="section-body">${renderBars(statusCounts,8)}</div></div>
+    <div class="card"><div class="section-head"><div><h2>Peserta Berdasarkan Site</h2><p>Distribusi lokasi penempatan orientasi.</p></div></div><div class="section-body">${renderBars(overview.sites||{},8)}</div></div></div>
+    <div class="overview-footnote"><i data-lucide="info"></i><span>Orientasi dihitung berdasarkan jumlah tanggal unik dengan status <strong>Hadir</strong>. Status Ijin, Sakit, Alpa, STB, dan Belum Absen tidak menambah hitungan.</span></div>
+  </section>` : '';
+  document.getElementById('pageContent').innerHTML = pageHeading('orientationAttendance')+tabs+overviewCards+`<div class="card orientation-workspace"><div class="section-head"><div><h2>${appState.orientationTab==='attendance'?'Daftar Kehadiran Orientasi':'Penyelesaian Orientasi'}</h2><p>${appState.orientationTab==='attendance'?'Atur Site, lokasi, jam pulang, dan status kehadiran setiap karyawan.':'Periksa jumlah hari kehadiran dan informasi orientasi sebelum menyelesaikan proses.'}</p></div><span class="pill">${fmtNumber(rows.length)} Karyawan</span></div><div class="section-body">${content}</div></div>`;
+  if(appState.orientationTab==='attendance'){
+    const dateInput=document.getElementById('orientationDate');
+    dateInput?.addEventListener('change',e=>{appState.orientationDate=e.target.value;});
+  }
+  refreshIcons();
+}
+function buildOrientationSummaryRows(rows) {
+  const latestByCandidate = {};
+  (rows || []).forEach(row => {
+    const id = String(row['Candidate ID'] || row.NIK || row.Nama || '');
+    const date = String(row['Tanggal Orientasi'] || '').slice(0, 10);
+    if (!id) return;
+    const current = latestByCandidate[id];
+    if (!current || date >= current.date) {
+      latestByCandidate[id] = {
+        id: id,
+        date: date,
+        name: row.Nama || 'Nama belum tersedia',
+        day: Number(row['Orientasi Hari ke-X'] ?? row['Orientasi Hari ke-'] ?? row.orientationDay ?? row.attendedDays ?? 0),
+        site: row.Site || '',
+        location: row['Lokasi Orientasi'] || ''
+      };
+    }
+  });
+  return Object.values(latestByCandidate).sort((a, b) => String(a.name).localeCompare(String(b.name), 'id'));
+}
+
+async function renderRecruitmentMonitoring() {
+  const query={...appState.recruitmentFilters,search:appState.recruitmentSearch,progress:appState.recruitmentProgress,page:appState.recruitmentPage,pageSize:25,sortBy:appState.recruitmentSortBy,sortDir:appState.recruitmentSortDir};
+  const [data,analytics]=await Promise.all([apiCall('getRecruitmentMonitoring',query),apiCall('getRecruitmentAnalytics',query)]);
+  const rows=data.rows||[];
+  const progressOptions=['Interview & Verifikasi Berkas','Tes Praktek','Pengajuan Kartu Orientasi','Refresh Karyawan Baru','Orientasi Hari ke-X','Close Orientasi / Penyerahan Dept.'];
+  const headers=[
+    {label:'ID Kandidat',width:16,render:r=>`<span class="cell-primary">${esc(r.candidateId)}</span><div class="cell-muted">${esc(r.nik||'NIK belum tersedia')}</div>`},
+    {label:'Nama / Posisi',width:27,render:r=>`<span class="candidate-row-name">${esc(r.name)}</span><div class="cell-muted">${esc(r.position)} · ${esc(r.department||'Departemen belum tersedia')}</div>`},
+    {label:'Versatility',width:19,render:r=>`<span class="candidate-row-versatility">${esc(r.versatility||'—')}</span>`},
+    {label:'Progress / Orientasi',width:25,render:r=>recruitmentProgressPill(r)},
+    {label:'Status',width:13,render:r=>statusPill(r.status||'—')}
+  ];
+  const stageRows=Object.entries(analytics.stages||{}).map(([stage,count])=>({stage,count}));
+  const stageTable=tableCard(stageRows,[{label:'Tahapan',key:'stage',width:72},{label:'Jumlah Kandidat',render:r=>fmtNumber(r.count),width:28,align:'right'}],r=>`<div class="mobile-record"><strong>${esc(r.stage)}</strong><div>${fmtNumber(r.count)} kandidat</div></div>`);
+  const orientationSummaryRows=buildOrientationSummaryRows(analytics.orientation?.rows||[]);
+  const periodHint=`Week 1–5 menggunakan pembagian tanggal 1–7, 8–14, 15–21, 22–28, dan 29–akhir bulan. Filter periode diterapkan pada tanggal aktivitas masing-masing proses.`;
+  const analyticsHtml=`<div class="grid grid-4 recruitment-kpi-grid" style="margin-bottom:14px">${metricCard('Total Kandidat',data.total,'users','Mengikuti filter aktif')}${metricCard('Rata-rata Nilai Teori',analytics.interview.averageScore,'book-open','Interview')}${metricCard('Rata-rata Tes Praktik',analytics.practical.averageScore,'clipboard-check','Tes praktik','metric-blue')}${metricCard('Close Orientasi',analytics.close.count,'check-circle-2','Selesai orientasi','metric-green')}</div>
+    <div class="grid grid-2 recruitment-chart-grid" style="margin-bottom:14px"><div class="card"><div class="section-head"><div><h2>Kandidat pada Setiap Tahapan</h2><p>Jumlah kandidat yang telah menjalani masing-masing tahapan sesuai filter tanggal aktivitas.</p></div></div><div class="section-body">${renderBars(analytics.stages,8)}</div></div><div class="card"><div class="section-head"><div><h2>Kandidat Berdasarkan Posisi</h2><p>Distribusi posisi pelamar.</p></div></div><div class="section-body">${renderBars(analytics.byPosition,14)}</div></div></div>
+    <div class="grid grid-2 recruitment-chart-grid" style="margin-bottom:14px"><div class="card"><div class="section-head"><div><h2>Hasil Interview</h2><p>Jumlah lulus dan tidak lulus.</p></div></div><div class="section-body">${renderBars(analytics.interview.result,4)}</div></div><div class="card"><div class="section-head"><div><h2>Hasil Tes Praktik</h2><p>Jumlah lulus dan tidak lulus.</p></div></div><div class="section-body">${renderBars(analytics.practical.result,4)}</div></div></div>
+    <div class="card section-card"><div class="section-head"><div><h2>Rekapitulasi Proses Rekrutmen</h2><p>Rekap setiap tahapan berdasarkan tanggal transaksi masing-masing proses.</p></div></div><div class="section-body">${stageTable}<div class="grid grid-2" style="margin-top:12px"><div><h3 class="card-title">Progress Kartu Orientasi</h3>${renderBars(analytics.cards.progress,9)}</div><div><h3 class="card-title">Lokasi Refresh</h3>${renderBars(analytics.refresh.locations,8)}</div></div></div></div>
+    <div class="grid grid-2 recruitment-recap-grid" style="margin-top:14px">
+      <div class="card"><div class="section-head"><div><h2>Rekap Interview</h2><p>Tanggal, posisi, nilai teori, dan hasil.</p></div></div>${tableCard(analytics.interview.rows,[{label:'Kandidat',render:r=>esc(r.name)},{label:'Tanggal',render:r=>dateLabel(r.date)},{label:'Nilai',key:'score'},{label:'Hasil',render:r=>statusPill(r.result)}],r=>`<div class="mobile-record"><strong>${esc(r.name)}</strong><div>${dateLabel(r.date)} · Nilai ${esc(r.score||'—')} · ${esc(r.result)}</div></div>`)}</div>
+      <div class="card"><div class="section-head"><div><h2>Rekap Tes Praktik</h2><p>Tanggal, nilai, hasil, dan versatility.</p></div></div>${tableCard(analytics.practical.rows,[{label:'Kandidat',key:'name'},{label:'Tanggal',render:r=>dateLabel(r.date)},{label:'Nilai',key:'score'},{label:'Hasil',render:r=>statusPill(r.result)}],r=>`<div class="mobile-record"><strong>${esc(r.name)}</strong><div>${dateLabel(r.date)} · ${esc(r.versatility)}</div></div>`)}</div>
+      <div class="card"><div class="section-head"><div><h2>Rekap Kartu Orientasi</h2><p>Pengajuan dan progress terakhir.</p></div></div>${tableCard(analytics.cards.rows,[{label:'Kandidat',key:'name'},{label:'Tanggal',render:r=>dateLabel(r.date)},{label:'Progress',render:r=>recruitmentProgressPill(r)}],r=>`<div class="mobile-record"><strong>${esc(r.name)}</strong><div>${dateLabel(r.date)} · ${esc(r.progress)}</div></div>`)}</div>
+      <div class="card"><div class="section-head"><div><h2>Rekap Refresh</h2><p>Tanggal, lokasi, dan nilai refresh.</p></div></div>${tableCard(analytics.refresh.rows,[{label:'Kandidat',key:'name'},{label:'Tanggal',render:r=>dateLabel(r.date)},{label:'Lokasi',key:'location'},{label:'Nilai',key:'score'}],r=>`<div class="mobile-record"><strong>${esc(r.name)}</strong><div>${dateLabel(r.date)} · ${esc(r.location)} · ${esc(r.score)}</div></div>`)}</div>
+      <div class="card"><div class="section-head"><div><h2>Rekap Close Orientasi</h2><p>Tanggal close dan nilai orientasi.</p></div></div>${tableCard(analytics.close.rows,[{label:'Kandidat',key:'name'},{label:'Tanggal',render:r=>dateLabel(r.date)},{label:'Nilai',key:'score'}],r=>`<div class="mobile-record"><strong>${esc(r.name)}</strong><div>${dateLabel(r.date)} · Nilai ${esc(r.score)}</div></div>`)}</div>
+      <div class="card"><div class="section-head"><div><h2>Rekap Kehadiran Orientasi</h2><p>Ringkasan terakhir setiap kandidat pada periode terpilih.</p></div><span class="pill">${fmtNumber(orientationSummaryRows.length)} Kandidat</span></div><div class="section-body">${tableCard(orientationSummaryRows,[{label:'Nama Kandidat',width:42,render:r=>`<strong class="orientation-summary-name">${esc(r.name)}</strong>`},{label:'Orientasi Hari ke-X',width:24,align:'center',render:r=>`<span class="orientation-summary-day">Hari ke-${fmtNumber(r.day)}</span>`},{label:'Site / Lokasi',width:34,render:r=>`<span class="orientation-summary-location">${esc(r.site||'Site belum dipilih')}<small>${esc(r.location||'Lokasi belum diisi')}</small></span>`}],r=>`<div class="mobile-record orientation-summary-mobile"><strong>${esc(r.name)}</strong><span class="orientation-summary-day">Hari ke-${fmtNumber(r.day)}</span><span class="orientation-summary-location">${esc(r.site||'Site belum dipilih')} · ${esc(r.location||'Lokasi belum diisi')}</span></div>`, 'Belum ada rekap kehadiran orientasi','Catatan kehadiran akan muncul sesuai filter periode.')}</div></div>
+    </div>
+    <div class="grid grid-2 recruitment-chart-grid" style="margin-top:14px"><div class="card"><div class="section-head"><div><h2>Rata-rata Nilai Refresh</h2><p>Jumlah record: ${fmtNumber(analytics.refresh.count)}</p></div></div><div class="section-body"><div class="metric-value">${fmtNumber(analytics.refresh.averageScore)}</div></div></div><div class="card"><div class="section-head"><div><h2>Rata-rata Nilai Orientasi</h2><p>Jumlah record close: ${fmtNumber(analytics.close.count)}</p></div></div><div class="section-body"><div class="metric-value">${fmtNumber(analytics.close.averageScore)}</div></div></div></div>
+    <div class="grid grid-2 recruitment-chart-grid" style="margin-top:14px"><div class="card"><div class="section-head"><div><h2>Distribusi Nilai Interview</h2><p>Jumlah kandidat berdasarkan nilai teori.</p></div></div><div class="section-body">${renderBars(analytics.scoreDistribution.interview,10)}</div></div><div class="card"><div class="section-head"><div><h2>Distribusi Nilai Tes Praktik</h2><p>Jumlah kandidat berdasarkan nilai tes praktik.</p></div></div><div class="section-body">${renderBars(analytics.scoreDistribution.practical,10)}</div></div></div>
+    <div class="grid grid-2 recruitment-chart-grid" style="margin-top:14px"><div class="card"><div class="section-head"><div><h2>Distribusi Nilai Refresh</h2><p>Jumlah kandidat berdasarkan nilai refresh.</p></div></div><div class="section-body">${renderBars(analytics.scoreDistribution.refresh,10)}</div></div><div class="card"><div class="section-head"><div><h2>Distribusi Nilai Orientasi</h2><p>Jumlah kandidat berdasarkan nilai close orientasi.</p></div></div><div class="section-body">${renderBars(analytics.scoreDistribution.orientation,10)}</div></div></div>
+    <div class="grid grid-2 recruitment-chart-grid" style="margin-top:14px"><div class="card"><div class="section-head"><div><h2>Tren Rekrutmen Harian</h2><p>Jumlah aktivitas Interview, Tes Praktik, Kartu, Refresh, Kehadiran, dan Close.</p></div></div><div class="section-body">${renderTrendBars(analytics.trendDaily,14)}</div></div><div class="card"><div class="section-head"><div><h2>Tren Rekrutmen Mingguan</h2><p>Jumlah aktivitas semua proses per minggu kalender terpilih.</p></div></div><div class="section-body">${renderTrendBars(analytics.trendWeekly,12)}</div></div></div>
+    <div class="grid grid-2 recruitment-chart-grid" style="margin-top:14px"><div class="card"><div class="section-head"><div><h2>Tren Rekrutmen Bulanan</h2><p>Jumlah aktivitas seluruh tahapan per bulan.</p></div></div><div class="section-body">${renderTrendBars(analytics.trendMonthly,12)}</div></div><div class="card"><div class="section-head"><div><h2>Tren Rekrutmen Tahunan</h2><p>Jumlah aktivitas seluruh tahapan per tahun.</p></div></div><div class="section-body">${renderTrendBars(analytics.trendYearly,10)}</div></div></div>`;
+  const filterPanel=`<div class="recruitment-filter-panel">
+      <div class="recruitment-filter-heading"><div><strong>Filter dan Pengurutan</strong><span>Atur periode, progress, dan urutan daftar kandidat.</span></div><button class="btn btn-outline btn-small" data-action="reset-recruitment-filters"><i data-lucide="rotate-ccw"></i> Reset Filter</button></div>
+      <div class="recruitment-filter-grid">
+        <div class="recruitment-filter-field"><label class="field-label" for="recruitmentProgress">Progress Kandidat</label><select id="recruitmentProgress" class="field-select">${optionsHtml([{value:'',label:'Semua Progress'},...progressOptions.map(x=>({value:x,label:x}))],appState.recruitmentProgress)}</select></div>
+        <div class="recruitment-filter-field"><label class="field-label" for="recruitmentSortBy">Urutkan Berdasarkan</label><select id="recruitmentSortBy" class="field-select">${optionsHtml([{value:'name',label:'Nama Kandidat'},{value:'candidateId',label:'ID Kandidat'},{value:'position',label:'Posisi'},{value:'progress',label:'Progress'},{value:'interviewDate',label:'Tanggal Interview'}],appState.recruitmentSortBy)}</select></div>
+        <div class="recruitment-filter-field"><label class="field-label" for="recruitmentSortDir">Urutan</label><select id="recruitmentSortDir" class="field-select">${optionsHtml([{value:'asc',label:'A–Z / Lama–Baru'},{value:'desc',label:'Z–A / Baru–Lama'}],appState.recruitmentSortDir)}</select></div>
+        <div class="recruitment-filter-field"><label class="field-label" for="recruitmentYear">Tahun</label><select id="recruitmentYear" class="field-select recruitment-filter" data-filter="year"><option value="">Semua Tahun</option>${optionsHtml(appState.init.options.years,appState.recruitmentFilters.year)}</select></div>
+        <div class="recruitment-filter-field"><label class="field-label" for="recruitmentMonth">Bulan</label><select id="recruitmentMonth" class="field-select recruitment-filter" data-filter="month"><option value="">Semua Bulan</option>${optionsHtml(Array.from({length:12},(_,i)=>({value:String(i+1).padStart(2,'0'),label:new Date(2000,i,1).toLocaleDateString('id-ID',{month:'long'})})),appState.recruitmentFilters.month)}</select></div>
+        <div class="recruitment-filter-field"><label class="field-label" for="recruitmentWeek">Week</label><select id="recruitmentWeek" class="field-select recruitment-filter" data-filter="week"><option value="">Semua Week</option>${optionsHtml([1,2,3,4,5],appState.recruitmentFilters.week)}</select></div>
+        <div class="recruitment-filter-field"><label class="field-label" for="recruitmentStartDate">Tanggal Mulai</label><input id="recruitmentStartDate" class="field-control recruitment-filter" type="date" data-filter="startDate" value="${esc(appState.recruitmentFilters.startDate||'')}"></div>
+        <div class="recruitment-filter-field"><label class="field-label" for="recruitmentEndDate">Tanggal Akhir</label><input id="recruitmentEndDate" class="field-control recruitment-filter" type="date" data-filter="endDate" value="${esc(appState.recruitmentFilters.endDate||'')}"></div>
+      </div><div class="recruitment-filter-note"><i data-lucide="info"></i>${periodHint}</div>
+    </div>`;
+  document.getElementById('pageContent').innerHTML=pageHeading('recruitmentMonitoring',`<button class="btn btn-outline" data-action="refresh-page"><i data-lucide="refresh-cw"></i> Refresh</button>`)+analyticsHtml+
+    `<div class="card section-card recruitment-master-card"><div class="section-head"><div><h2>Master List Proses Rekrutmen</h2><p>${fmtNumber(data.total)} kandidat · Klik satu baris untuk melihat dan memperbarui riwayat kandidat.</p></div><span class="pill">${fmtNumber(data.total)} Kandidat</span></div><div class="section-body">
+      <div class="recruitment-search-row"><div class="search-box"><i data-lucide="search"></i><input id="recruitmentSearch" class="search-input" aria-label="Cari kandidat berdasarkan ID, NIK, nama, atau posisi" value="${esc(appState.recruitmentSearch)}" placeholder="Cari ID kandidat, NIK, nama, atau posisi..."></div></div>
+      ${filterPanel}
+      ${tableCard(rows,headers,r=>`<div class="mobile-record recruitment-mobile-row"><div class="mobile-record-head"><div><div class="mobile-record-title">${esc(r.name)}</div><div class="mobile-record-meta">${esc(r.candidateId)} · ${esc(r.position)}</div></div><div class="mobile-record-status">${statusPill(r.status||'—')}</div></div><div class="mobile-record-grid"><div><label>NIK</label><span>${esc(r.nik||'—')}</span></div><div><label>Versatility</label><span>${esc(r.versatility||'—')}</span></div><div><label>Progress / Orientasi</label><span>${recruitmentProgressPill(r)}</span></div></div><div class="mobile-row-hint"><i data-lucide="mouse-pointer-click"></i> Ketuk untuk melihat dan memperbarui</div></div>`, 'Data kandidat tidak ditemukan','Ubah filter atau tambahkan kandidat melalui Pendaftaran Calon Karyawan.',{action:'candidate-detail',key:'candidateId',label:r=>`Buka detail kandidat ${r.name}`} )}
+      ${pagination(data.total,data.page,data.pageSize,'recruitment-page')}</div></div>`;
+  document.getElementById('recruitmentSearch').addEventListener('input',debounce(async e=>{appState.recruitmentSearch=e.target.value;appState.recruitmentPage=1;appState.tableCardPages={};await renderRecruitmentMonitoring();},350));
+  document.getElementById('recruitmentProgress').addEventListener('change',async e=>{appState.recruitmentProgress=e.target.value;appState.recruitmentPage=1;await renderRecruitmentMonitoring();});
+  document.getElementById('recruitmentSortBy').addEventListener('change',async e=>{appState.recruitmentSortBy=e.target.value;appState.recruitmentPage=1;await renderRecruitmentMonitoring();});
+  document.getElementById('recruitmentSortDir').addEventListener('change',async e=>{appState.recruitmentSortDir=e.target.value;appState.recruitmentPage=1;await renderRecruitmentMonitoring();});
+  document.querySelectorAll('.recruitment-filter').forEach(el=>el.addEventListener('change',async e=>{appState.recruitmentFilters[e.target.dataset.filter]=e.target.value;appState.recruitmentPage=1;appState.tableCardPages={};await renderRecruitmentMonitoring();}));
+  refreshIcons();
+}
+async function showCandidateDetail(candidateId) {
+  try {
+    const d=await apiCall('getCandidateDetail',candidateId);
+    const actions=[['interview','Edit Interview',d.interview],['practical','Edit Tes Praktik',d.practical],['card','Edit Kartu Orientasi',d.orientationCard],['refresh','Edit Refresh',d.refresh]];
+    const sections=[['Interview & Verifikasi Berkas',d.interview,'interview'],['Tes Praktik',d.practical,'practical'],['Kartu Orientasi',d.orientationCard,'card'],['Refresh Karyawan Baru',d.refresh,'refresh'],['Close Orientasi',d.close,'']];
+    const body=sections.map(([title,obj,stage])=>`<div style=\"margin-bottom:14px\"><div class=\"section-head\" style=\"padding:8px 0\"><h4 class=\"card-title\">${esc(title)}</h4>${obj&&stage?`<button class=\"btn btn-outline btn-small\" data-action=\"edit-candidate-stage\" data-id=\"${esc(candidateId)}\" data-stage=\"${stage}\">Update</button>`:''}</div>${obj?`<div class=\"detail-grid\">${Object.entries(obj).filter(([k])=>!['Record ID','Is Deleted','Created At','Updated At'].includes(k)).map(([k,v])=>`<div class=\"detail-item\"><label>${esc(k)}</label><span>${esc(Array.isArray(v)?v.join(', '):v||'—')}</span></div>`).join('')}</div>`:`<div class=\"field-help\">Belum ada data pada tahapan ini.</div>`}</div>`).join('');
+    const attendance=d.attendance.length?`<h4 class=\"card-title\" style=\"margin:15px 0 5px\">Riwayat Kehadiran Orientasi</h4>${d.attendance.map(a=>`<div class=\"detail-item\"><label>${dateLabel(a['Tanggal Orientasi'])} · ${esc(a['Status Kehadiran'])}</label><span>Jam pulang: ${esc(a['Jam Pulang']||'—')} · ${esc(a.Remarks||'')}</span></div>`).join('')}`:'';
+    showModal('Riwayat Kandidat · '+candidateId,body+attendance,`<button class=\"btn btn-primary\" data-action=\"close-modal\">Tutup</button>`);
+  }catch(err){toast(err.message,'error');}
+}
+
+async function openCandidateStageEdit(candidateId,stage) {
+  const d=await apiCall('getCandidateDetail',candidateId);
+  const c=d.interview,p=d.practical,card=d.orientationCard,r=d.refresh;
+  let body='';
+  if(stage==='interview') body=`<form id=\"candidateStageForm\"><div class=\"form-grid\">${formField('Nama Lengkap','fullName',inputText('fullName',c['Nama Lengkap']||''),true)}${formField('Posisi Pelamar','position',selectField('position',appState.init.options.positions,c['Posisi Pelamar']),true)}${formField('Tanggal Interview','interviewDate',inputText('interviewDate',c['Tanggal Interview']||'','','date'),true)}${formField('Kategori Rekrutmen','recruitmentCategory',selectField('recruitmentCategory',appState.init.options.recruitmentCategories,c['Kategori Rekrutmen']),true)}${formField('Penempatan Jobsite','jobsite',selectField('jobsite',appState.init.options.jobsites,c['Penempatan Jobsite']),true)}${formField('Nilai Teori','theoryScore',inputText('theoryScore',c['Nilai Teori']||'','','number','step=\"any\"'))}${formField('Hasil Interview','interviewResult',selectField('interviewResult',['Lulus','Tidak Lulus'],c['Hasil Interview']),true)}${formField('Remarks','remarks',`<textarea class=\"field-textarea\" id=\"remarks\" name=\"remarks\">${esc(c.Remarks||'')}</textarea>`)}</div></form>`;
+  if(stage==='practical') body=`<form id=\"candidateStageForm\"><div class=\"form-grid\">${formField('Tanggal Tes Praktik','testDate',inputText('testDate',p?.['Tanggal Tes Praktek']||today(),'','date'),true)}${formField('Nilai Tes Praktik','score',inputText('score',p?.['Nilai Tes Praktek']||'','','number','step=\"any\"'))}${formField('Hasil Tes Praktik','result',selectField('result',['Lulus','Tidak Lulus'],p?.['Hasil Tes Praktek']),true)}${formField('Versatility Unit','versatility',pillSelect('versatility',appState.init.options.practicalVersatility,parseArrayValue(p?.['Versatility Unit']||'[]')),true)}</div></form>`;
+  if(stage==='card') body=`<form id=\"candidateStageForm\"><div class=\"form-grid\">${formField('NI Karyawan','employeeNik',inputText('employeeNik',card?.['NI Karyawan']||''),true)}${formField('No. BAST','bastNumber',inputText('bastNumber',card?.['No. BAST']||''),true)}${formField('Tanggal Pengajuan','requestDate',inputText('requestDate',card?.['Tanggal Pengajuan']||today(),'','date'),true)}${formField('Progress','progress',selectField('progress',appState.init.options.orientationProgress,card?.Progress||'Pengajuan Admin'),true)}</div></form>`;
+  if(stage==='refresh') body=`<form id=\"candidateStageForm\"><div class=\"form-grid\">${formField('Tanggal Refresh','refreshDate',inputText('refreshDate',r?.['Tanggal Refresh']||today(),'','date'),true)}${formField('Lokasi Orientasi','location',selectField('location',appState.init.options.refreshLocations,r?.['Lokasi Orientasi']),true)}${formField('Nilai Refresh','score',inputText('score',r?.['Nilai Refresh']||'','','number','step=\"any\"'))}</div></form>`;
+  showModal('Update Tahapan Kandidat',body,`<button class=\"btn btn-outline\" data-action=\"close-modal\">Batal</button><button class=\"btn btn-primary\" data-action=\"save-candidate-stage\" data-id=\"${esc(candidateId)}\" data-stage=\"${stage}\">Simpan Perubahan</button>`);
+  refreshIcons();
+}
+
+async function renderTrainingRequest() {
+  if (!appState.trainingParticipants.length) appState.trainingParticipants = [{}];
+  const years = appState.init.options.years;
+  document.getElementById('pageContent').innerHTML = pageHeading('trainingRequest') +
+    `<div class="card"><div class="section-head"><div><h2>Training Request Form</h2><p>Setiap peserta akan dibuat menjadi satu record pada Master Data Training.</p></div><span class="pill">Maks. 100 Peserta</span></div><div class="section-body">
+    <form id="trainingRequestForm"><div class="form-grid">
+      <div class="form-section-title">Informasi Program</div>
+      ${formField('Program Type','programType',selectField('programType',appState.init.options.programTypes.map(p=>({value:p.name,label:`${p.name} (${p.code})`}))),true)}
+      ${formField('Nama Program','programName',inputText('programName','','Masukkan nama program'),true)}
+      ${formField('Training Unit','trainingUnit',selectField('trainingUnit',appState.init.options.trainingUnits),true)}
+      ${formField('Versatility Training','trainingVersatility',selectField('trainingVersatility',appState.init.options.trainingVersatility),true)}
+      ${formField('PIC Training','pic',selectField('pic',appState.init.options.pics),true)}
+      ${formField('Tanggal Training','trainingDate',inputText('trainingDate',today(),'','date'),true)}
+      ${formField('Jobsite','jobsite',selectField('jobsite',appState.init.options.jobsites),true)}
+      ${formField('Tahun','year',selectField('year',years,today().slice(0,4)),true)}
+      ${formField('Partisipan Training','participantCount',inputText('participantCount',appState.trainingParticipants.length,'Jumlah peserta','number','min="1" max="100"'),true,'Jumlah form peserta dibuat sesuai angka yang diisi.')}
+      <div class="form-section-title">Daftar Peserta Training</div>
+      <div class="form-field full"><div class="notice info"><i data-lucide="users"></i><div>Cari nama atau NIK karyawan dari tab MP PT.GPE. Pilih karyawan pada hasil pencarian, lalu tentukan satu atau lebih Versatility Awal.</div></div></div>
+      <div id="participantCards" class="form-field full">${renderParticipantCards()}</div>
+    </div><div class="form-actions"><button class="btn btn-outline" type="button" data-action="reset-training-form">Reset</button><button class="btn btn-primary" type="submit"><i data-lucide="send"></i> Submit Pengajuan</button></div></form>
+    </div></div>`;
+  document.getElementById('participantCount').addEventListener('change',e=>resizeParticipantCards(e.target.value));
+  document.getElementById('participantCount').addEventListener('input',debounce(e=>resizeParticipantCards(e.target.value),500));
+  attachParticipantSearch();
+  bindParticipantVersatility();
+  bindSubmit('trainingRequestForm',submitTrainingRequest);
+  refreshIcons();
+}
+
+function renderParticipantCards() {
+  const values = appState.init.options.practicalVersatility || [];
+  return appState.trainingParticipants.map((p,index)=>{
+    const selected = p.initialVersatility || [];
+    const selectedHtml = selected.length ? `${selected.slice(0,3).map(v=>`<span class="multi-select-chip">${esc(v)}</span>`).join('')}${selected.length>3?`<span class="multi-select-chip more">+${selected.length-3}</span>`:''}` : '<span class="multi-select-placeholder">Pilih satu atau beberapa unit versatility</span>';
+    const options = values.map(v=>`<label class="multi-select-option" data-option-label="${esc(v.toLowerCase())}"><input type="checkbox" data-versatility-option="${index}" value="${esc(v)}" ${selected.includes(v)?'checked':''}><span>${esc(v)}</span></label>`).join('');
+    const nativeOptions = values.map(v=>`<option value="${esc(v)}" ${selected.includes(v)?'selected':''}>${esc(v)}</option>`).join('');
+    return `<div class="participant-card" data-participant-card="${index}">
+      <div class="participant-card-head"><strong>Peserta ${index+1}</strong>${appState.trainingParticipants.length>1?`<span class="pill">No. ${index+1}</span>`:''}</div>
+      ${p.nik?`<div class="selected-employee"><div><strong>${esc(p.name)}</strong><br><small>${esc(p.nik)} · ${esc(p.position)} · ${esc(p.department)}</small><br><small>DOH: ${esc(p.doh||'—')} · Masa Kerja: ${esc(p.tenure||'—')}</small></div><button type="button" data-action="clear-participant" data-index="${index}">Ganti</button></div>`:
+        `<div class="suggestion-box"><label class="field-label">Cari Nama / NIK Karyawan <span class="required">*</span></label><input class="field-control participant-search" data-participant-search="${index}" placeholder="Ketik minimal 2 karakter nama atau NIK" autocomplete="off"><div class="suggestion-list hidden" data-suggestion-list="${index}"></div></div>`}
+      <div class="participant-versatility-field"><label class="field-label">Versatility Awal <span class="required">*</span></label>
+        <div class="multi-select-wrap ${p.nik?'':'is-disabled'}" data-participant-multi-select="${index}">
+          <button type="button" class="multi-select-trigger" data-action="toggle-participant-versatility" data-index="${index}" aria-expanded="false" ${p.nik?'':'disabled'}><span class="multi-select-selected" data-selected-chips="${index}">${selectedHtml}</span><span class="multi-select-caret"><i data-lucide="chevron-down"></i></span></button>
+          <div class="multi-select-panel hidden" data-multi-panel="${index}">
+            <div class="multi-select-search"><i data-lucide="search"></i><input type="search" data-versatility-filter="${index}" placeholder="Cari unit versatility..." autocomplete="off"></div>
+            <div class="multi-select-options" data-multi-options="${index}">${options}</div>
+            <div class="multi-select-panel-footer"><span data-selected-count="${index}">${selected.length} unit dipilih</span><button type="button" class="btn btn-ghost btn-small" data-action="clear-participant-versatility" data-index="${index}">Hapus Pilihan</button></div>
+          </div>
+          <select class="multi-select-native" multiple data-initial-versatility="${index}" aria-hidden="true" tabindex="-1">${nativeOptions}</select>
+        </div>
+        <div class="field-help">Pilih beberapa unit jika diperlukan. Gunakan pencarian untuk menemukan unit dengan cepat.</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+function bindParticipantVersatility() {
+  document.querySelectorAll('[data-initial-versatility]').forEach(select => {
+    select.addEventListener('change', captureParticipantInputs);
+  });
+  document.querySelectorAll('[data-versatility-filter]').forEach(input=>{
+    input.addEventListener('input',()=>{
+      const index=input.dataset.versatilityFilter;
+      const q=input.value.trim().toLowerCase();
+      document.querySelectorAll(`[data-multi-options="${index}"] .multi-select-option`).forEach(option=>{
+        option.hidden=!option.dataset.optionLabel.includes(q);
+      });
+    });
+  });
+  document.querySelectorAll('[data-versatility-option]').forEach(box=>{
+    box.addEventListener('change',()=>{
+      const index=Number(box.dataset.versatilityOption);
+      const select=document.querySelector(`[data-initial-versatility="${index}"]`);
+      const option=Array.from(select.options).find(o=>o.value===box.value);
+      if(option) option.selected=box.checked;
+      captureParticipantInputs();
+      updateParticipantVersatilityDisplay(index);
+    });
+  });
+}
+function updateParticipantVersatilityDisplay(index) {
+  const select=document.querySelector(`[data-initial-versatility="${index}"]`);
+  const selected=select?selectedValues(select):[];
+  const chips=document.querySelector(`[data-selected-chips="${index}"]`);
+  const count=document.querySelector(`[data-selected-count="${index}"]`);
+  if(chips) chips.innerHTML=selected.length?`${selected.slice(0,3).map(v=>`<span class="multi-select-chip">${esc(v)}</span>`).join('')}${selected.length>3?`<span class="multi-select-chip more">+${selected.length-3}</span>`:''}`:'<span class="multi-select-placeholder">Pilih satu atau beberapa unit versatility</span>';
+  if(count) count.textContent=`${selected.length} unit dipilih`;
+}
+
+function captureParticipantInputs() {
+  document.querySelectorAll('[data-initial-versatility]').forEach(select => {
+    const index = Number(select.dataset.initialVersatility);
+    if (appState.trainingParticipants[index]) appState.trainingParticipants[index].initialVersatility = selectedValues(select);
+  });
+}
+function resizeParticipantCards(value) {
+  captureParticipantInputs();
+  const count = Math.max(1,Math.min(100,Math.floor(Number(value)||1)));
+  const old = appState.trainingParticipants;
+  appState.trainingParticipants = Array.from({length:count},(_,i)=>old[i]||{});
+  const cards = document.getElementById('participantCards');
+  if (cards) cards.innerHTML = renderParticipantCards();
+  const countInput = document.getElementById('participantCount'); if(countInput) countInput.value=count;
+  attachParticipantSearch(); bindParticipantVersatility(); refreshIcons();
+}
+function attachParticipantSearch() {
+  document.querySelectorAll('[data-participant-search]').forEach(input=>{
+    input.addEventListener('input',debounce(async e=>{
+      const index=Number(e.target.dataset.participantSearch), q=e.target.value.trim();
+      const list=document.querySelector(`[data-suggestion-list="${index}"]`);
+      if(!list) return;
+      if(q.length<2){list.classList.add('hidden');list.innerHTML='';return;}
+      try {
+        const results=await apiCall('searchEmployees',q);
+        const selectedNiks = new Set(appState.trainingParticipants.filter((p,i)=>i!==index&&p.nik).map(p=>p.nik));
+        const available = results.filter(r=>!selectedNiks.has(r.nik));
+        list.innerHTML=available.length?available.map(r=>`<button type="button" class="suggestion-item" data-action="pick-participant" data-index="${index}" data-nik="${esc(r.nik)}"><strong>${esc(r.name)}</strong><small>${esc(r.nik)} · ${esc(r.position)} · ${esc(r.department)}</small></button>`).join(''):`<div class="suggestion-item"><small>${results.length?'Karyawan sudah dipilih pada peserta lain.':'Karyawan tidak ditemukan.'}</small></div>`;
+        list.classList.remove('hidden');
+      }catch(err){toast(err.message,'error');}
+    },300));
+  });
+}
+function selectParticipant(index, employee) {
+  captureParticipantInputs();
+  appState.trainingParticipants[index] = {
+    nik:employee.nik,name:employee.name,position:employee.position,department:employee.department,doh:employee.doh,tenure:employee.tenure,
+    initialVersatility:appState.trainingParticipants[index]?.initialVersatility || []
+  };
+  const cards=document.getElementById('participantCards'); if(cards) cards.innerHTML=renderParticipantCards();
+  attachParticipantSearch(); bindParticipantVersatility(); refreshIcons();
+}
+async function submitTrainingRequest(fd,form) {
+  const count=Number(fd.get('participantCount'));
+  const participants=appState.trainingParticipants.slice(0,count).map((p,index)=>{
+    const select=form.querySelector(`[data-initial-versatility="${index}"]`);
+    return {nik:p.nik,initialVersatility:select?selectedValues(select):p.initialVersatility||[]};
+  });
+  const result=await apiCall('createTrainingRequest',{
+    programType:fd.get('programType'),programName:fd.get('programName'),trainingUnit:fd.get('trainingUnit'),
+    trainingVersatility:fd.get('trainingVersatility'),pic:fd.get('pic'),trainingDate:fd.get('trainingDate'),
+    jobsite:fd.get('jobsite'),year:fd.get('year'),participantCount:count,participants:participants
+  });
+  toast(result.message);
+  appState.trainingParticipants=[{}];
+  appState.page='trainingMonitoring'; renderNavigation(); await renderTrainingMonitoring();
+}
+
+async function renderTrainingAttendance() {
+  const programs=await apiCall('listTrainingPrograms');
+  if(!appState.trainingProgramId && programs.length) appState.trainingProgramId=programs[0]['Program ID'];
+  const date=appState.trainingAttendanceDate||today(); appState.trainingAttendanceDate=date;
+  const participants=appState.trainingProgramId?await apiCall('getTrainingParticipantsForAttendance',appState.trainingProgramId,date):[];
+  const attendanceCounts=participants.reduce((m,p)=>{m[p.status]=(m[p.status]||0)+1;return m;},{});
+  const attendanceOverview=`<div class="grid grid-4" style="margin-bottom:14px">${metricCard('Total Peserta',participants.length,'users','Peserta pada program terpilih')}${metricCard('Hadir',attendanceCounts.Hadir||0,'user-check','Kehadiran tersimpan','metric-green')}${metricCard('Belum Absen',attendanceCounts['Belum Absen']||0,'clock','Belum ada catatan','metric-gold')}${metricCard('Ijin / Sakit / Alpa / STB',['Ijin','Sakit','Alpa','STB'].reduce((n,k)=>n+(attendanceCounts[k]||0),0),'clipboard-list','Status lainnya','metric-purple')}</div>`;
+  document.getElementById('pageContent').innerHTML=pageHeading('trainingAttendance')+attendanceOverview+
+    `<div class="card"><div class="section-head"><div><h2>Daftar Kehadiran Training</h2><p>Pencatatan kehadiran disimpan terpisah dan tidak mengubah Remarks/Status Master Data Training.</p></div><span class="pill">${fmtNumber(participants.length)} Peserta</span></div><div class="section-body">
+      <div class="form-grid" style="margin-bottom:15px">
+        ${formField('Pilih Program','trainingProgramId',selectField('trainingProgramId',programs.map(p=>({value:p['Program ID'],label:`${p['Nama Program']} · ${p['Training Code']} · ${p.Jobsite}`})),appState.trainingProgramId,'Pilih program'),true)}
+        ${formField('Tanggal Kehadiran','trainingAttendanceDate',inputText('trainingAttendanceDate',date,'','date'),true)}
+      </div><div class="form-actions" style="padding-top:0;margin-top:0;margin-bottom:12px;border:0"><button class="btn btn-blue" data-action="load-training-attendance"><i data-lucide="filter"></i> Tampilkan Peserta</button></div>
+      ${participants.length?participants.map(p=>`<div class="attendance-row"><div class="attendance-name-block"><button type="button" class="attendance-name attendance-open-time" data-action="focus-training-time" data-id="${esc(p.recordId)}">${esc(p.name)} <span class="cell-muted">${esc(p.nik)}</span></button><div class="attendance-sub">${esc(p.position)} · Program ID: ${esc(p.programId)}</div></div><div><label class="field-label">Jam Pulang</label><div class="attendance-fields"><input type="time" data-training-time="${esc(p.recordId)}" value="${esc(p.returnTime||'17:00')}"></div></div><div><label class="field-label">Kehadiran</label><select class="status-select" data-training-status="${esc(p.recordId)}">${optionsHtml(appState.init.options.attendanceStatuses,p.status)}</select></div><div class="attendance-save"><button class="btn btn-primary btn-small" data-action="save-training-attendance" data-id="${esc(p.recordId)}">Simpan</button></div></div>`).join(''):`<div class="empty-state"><i data-lucide="calendar-check"></i><strong>${programs.length?'Peserta tidak tersedia untuk program ini':'Belum ada program training'}</strong><span>${programs.length?'Pilih program yang memiliki record peserta pada Master Data Training.':'Buat pengajuan terlebih dahulu melalui menu Pengajuan Training.'}</span></div>`}
+    </div></div>`;
+  document.getElementById('trainingProgramId').addEventListener('change',e=>{appState.trainingProgramId=e.target.value;});
+  document.getElementById('trainingAttendanceDate').addEventListener('change',e=>{appState.trainingAttendanceDate=e.target.value;});
+  refreshIcons();
+}
+
+
+function summaryTableBlock(title, data, description='Ringkasan jumlah berdasarkan kategori.') {
+  const rows=Object.entries(data||{}).sort((a,b)=>Number(b[1])-Number(a[1])).map(([label,count])=>({label,count}));
+  return `<div class="card"><div class="section-head"><div><h2>${esc(title)}</h2><p>${esc(description)}</p></div></div><div class="section-body">${tableCard(rows,[{label:'Kategori',key:'label'},{label:'Jumlah',render:r=>fmtNumber(r.count)}],r=>`<div class="mobile-record"><strong>${esc(r.label)}</strong><div>${fmtNumber(r.count)}</div></div>`,title)}</div></div>`;
+}
+function versatilityComparisonBlock(initial, final) {
+  const units=Array.from(new Set([...Object.keys(initial||{}),...Object.keys(final||{})])).sort();
+  const rows=units.map(unit=>({unit,initial:Number(initial[unit]||0),final:Number(final[unit]||0),change:Number(final[unit]||0)-Number(initial[unit]||0)}));
+  return `<div class="card"><div class="section-head"><div><h2>Rekap Perkembangan Versatility</h2><p>Perbandingan jumlah pilihan versatility awal dan akhir dari peserta pada filter aktif.</p></div></div><div class="section-body">${tableCard(rows,[{label:'Versatility',key:'unit'},{label:'Awal',render:r=>fmtNumber(r.initial)},{label:'Akhir',render:r=>fmtNumber(r.final)},{label:'Perubahan',render:r=>(r.change>0?'+':'')+fmtNumber(r.change)}],r=>`<div class="mobile-record"><strong>${esc(r.unit)}</strong><div>Awal ${fmtNumber(r.initial)} · Akhir ${fmtNumber(r.final)} · Perubahan ${r.change>0?'+':''}${fmtNumber(r.change)}</div></div>`)}</div></div>`;
+}
+function scoreSummaryBlock(data) {
+  const rows=Object.entries(data||{}).map(([label,average])=>({label,average}));
+  return `<div class="card"><div class="section-head"><div><h2>Rekap Nilai Training</h2><p>Rata-rata nilai berdasarkan data yang sudah diisi pada filter aktif.</p></div></div><div class="section-body">${tableCard(rows,[{label:'Komponen Penilaian',key:'label'},{label:'Rata-rata',render:r=>fmtNumber(r.average)}],r=>`<div class="mobile-record"><strong>${esc(r.label)}</strong><div>Rata-rata ${fmtNumber(r.average)}</div></div>`)}</div></div>`;
+}
+
+async function renderTrainingMonitoring() {
+  const query={...appState.trainingFilters,search:appState.trainingSearch,page:appState.trainingPage,pageSize:25,sortBy:appState.trainingSortBy,sortDir:appState.trainingSortDir};
+  const [summary,data]=await Promise.all([apiCall('getTrainingMonitoringSummary',query),apiCall('listTrainingRecords',query)]);
+  appState.trainingRows=data.rows;
+  const rows=data.rows;
+  const headers=[
+    {label:'No.',render:r=>fmtNumber(r['No.'])},
+    {label:'Karyawan',render:r=>`<span class=\"cell-primary\">${esc(r['Employee Name'])}</span><div class=\"cell-muted\">${esc(r['Employee ID'])} · ${esc(r.Position)}</div>`},
+    {label:'Program',render:r=>`<span class=\"cell-primary\">${esc(r['Training Name']||r['Training Code'])}</span><div class=\"cell-muted\">${esc(r['Training Code'])} · ${esc(r['Training Unit'])}</div>`},
+    {label:'Jobsite / PIC',render:r=>`${esc(r.Jobsite)}<div class=\"cell-muted\">${esc(r.PIC)}</div>`},
+    {label:'Periode',render:r=>`${dateLabel(r['Start Date'])}<div class=\"cell-muted\">End: ${dateLabel(r['End Date'])}</div>`},
+    {label:'Remarks / Status',render:r=>`${statusPill(r.Remarks)}<div style=\"margin-top:4px\">${statusPill(r.Status)}</div>`},
+    {label:'Action',render:r=>`<div class=\"table-actions\"><button class=\"icon-action\" title=\"Lihat\" data-action=\"view-training\" data-id=\"${esc(r['Record ID'])}\"><i data-lucide=\"eye\"></i></button><button class=\"icon-action\" title=\"Update\" data-action=\"edit-training\" data-id=\"${esc(r['Record ID'])}\"><i data-lucide=\"pencil\"></i></button></div>`}
+  ];
+  const graphs=`<div class=\"grid grid-2\" style=\"margin-top:14px\">
+    <div class=\"card\"><div class=\"section-head\"><div><h2>Training Status</h2><p>Continue, Close, Hold, dan Cancel.</p></div></div><div class=\"section-body\">${renderBars(summary.status,6)}</div></div>
+    <div class=\"card\"><div class=\"section-head\"><div><h2>Training Remarks</h2><p>Distribusi tahapan training.</p></div></div><div class=\"section-body\">${renderBars(summary.remarks,12)}</div></div>
+    <div class=\"card\"><div class=\"section-head\"><div><h2>Training Program</h2><p>Distribusi jumlah program unik berdasarkan Training Code.</p></div></div><div class=\"section-body\">${renderBars(summary.programsByCode,8)}</div></div>
+    <div class=\"card\"><div class=\"section-head\"><div><h2>Peserta berdasarkan Training Code</h2><p>Jumlah record peserta pada setiap jenis program.</p></div></div><div class=\"section-body\">${renderBars(summary.codes,8)}</div></div>
+    <div class=\"card\"><div class=\"section-head\"><div><h2>Training Unit</h2><p>Distribusi berdasarkan Training Unit.</p></div></div><div class=\"section-body\">${renderBars(summary.units,13)}</div></div>
+    <div class=\"card\"><div class=\"section-head\"><div><h2>Training Versatility</h2><p>Distribusi Training Versatility.</p></div></div><div class=\"section-body\">${renderBars(summary.versatilityTraining,12)}</div></div>
+    <div class=\"card\"><div class=\"section-head\"><div><h2>Training by Position</h2><p>Jumlah peserta berdasarkan jabatan.</p></div></div><div class=\"section-body\">${renderBars(summary.positions,14)}</div></div>
+    <div class=\"card\"><div class=\"section-head\"><div><h2>Training by Jobsite</h2><p>Distribusi lokasi kerja.</p></div></div><div class=\"section-body\">${renderBars(summary.jobsites,6)}</div></div>
+    <div class=\"card\"><div class=\"section-head\"><div><h2>Training by PIC</h2><p>Jumlah peserta berdasarkan PIC.</p></div></div><div class=\"section-body\">${renderBars(summary.pics,12)}</div></div>
+    <div class=\"card\"><div class=\"section-head\"><div><h2>Initial Versatility</h2><p>Kemampuan awal peserta training.</p></div></div><div class=\"section-body\">${renderBars(summary.initialVersatility,12)}</div></div>
+    <div class=\"card\"><div class=\"section-head\"><div><h2>Final Versatility</h2><p>Kemampuan akhir setelah training.</p></div></div><div class=\"section-body\">${renderBars(summary.finalVersatility,12)}</div></div>
+    <div class=\"card\"><div class=\"section-head\"><div><h2>Training Trend · Daily</h2><p>Jumlah peserta berdasarkan tanggal Start Date.</p></div></div><div class=\"section-body\">${renderTrendBars(summary.trendDaily,14)}</div></div>
+    <div class=\"card\"><div class=\"section-head\"><div><h2>Training Trend · Weekly</h2><p>Jumlah peserta berdasarkan minggu dalam bulan.</p></div></div><div class=\"section-body\">${renderTrendBars(summary.trendWeekly,12)}</div></div>
+    <div class=\"card\"><div class=\"section-head\"><div><h2>Training Trend · Monthly</h2><p>Jumlah peserta berdasarkan bulan Start Date.</p></div></div><div class=\"section-body\">${renderTrendBars(summary.trendMonthly,12)}</div></div>
+    <div class=\"card\"><div class=\"section-head\"><div><h2>Training Trend · Yearly</h2><p>Jumlah peserta berdasarkan tahun Start Date.</p></div></div><div class=\"section-body\">${renderTrendBars(summary.trendYearly,12)}</div></div>
+    <div class=\"card\"><div class=\"section-head\"><div><h2>Training Achievement</h2><p>Rata-rata dan distribusi nilai dari data yang sudah diisi.</p></div></div><div class=\"section-body\"><div class=\"grid grid-3\">${metricCard('Post Test',summary.averagePostTest,'clipboard-check',`${summary.countWithPostTest} nilai terisi`)}${metricCard('TP Evaluation 1',summary.averageTP1,'clipboard-check',`${summary.countWithTP1} nilai terisi`)}${metricCard('TP Evaluation 2',summary.averageTP2,'clipboard-check',`${summary.countWithTP2} nilai terisi`)}</div><div class=\"grid grid-3\" style=\"margin-top:12px\"><div><h3 class=\"card-title\">Distribusi Post Test</h3>${renderBars(summary.scoreDistributions.postTest,10)}</div><div><h3 class=\"card-title\">Distribusi TP Evaluation 1</h3>${renderBars(summary.scoreDistributions.tpEvaluation1,10)}</div><div><h3 class=\"card-title\">Distribusi TP Evaluation 2</h3>${renderBars(summary.scoreDistributions.tpEvaluation2,10)}</div></div></div></div>
+    ${summaryTableBlock('Rekap Jumlah Program Training',summary.programsByCode,'Jumlah Program ID unik berdasarkan Training Code.')}${summaryTableBlock('Rekap Peserta Training',summary.codes,'Jumlah peserta berdasarkan Training Code.')}
+    ${summaryTableBlock('Rekap Training Unit',summary.units,'Jumlah peserta berdasarkan kategori unit.')}
+    ${summaryTableBlock('Rekap Training Versatility',summary.versatilityTraining,'Jumlah peserta berdasarkan Training Versatility.')}
+    ${summaryTableBlock('Rekap Status Training',summary.status,'Continue, Close, Hold, dan Cancel.')}
+    ${summaryTableBlock('Rekap Remarks Training',summary.remarks,'Distribusi tahapan training.')}
+    ${summaryTableBlock('Rekap PIC Training',summary.pics,'Aktivitas peserta berdasarkan PIC.')}
+    ${summaryTableBlock('Rekap Jobsite Training',summary.jobsites,'Distribusi peserta berdasarkan Jobsite.')}
+    ${summaryTableBlock('Rekap Peserta per Program',summary.participantsByProgram,'Jumlah peserta pada setiap program, site, dan tanggal training.')}
+    ${scoreSummaryBlock(summary.achievement)}
+    ${versatilityComparisonBlock(summary.initialVersatility,summary.finalVersatility)}
+  </div>`;
+  document.getElementById('pageContent').innerHTML=pageHeading('trainingMonitoring',`<button class=\"btn btn-outline\" data-action=\"refresh-page\"><i data-lucide=\"refresh-cw\"></i> Refresh</button><button class=\"btn btn-primary\" data-nav=\"trainingRequest\"><i data-lucide=\"plus\"></i> Pengajuan Baru</button>`)+
+    `<div class=\"grid grid-4\">${metricCard('Program Training',summary.programs,'book-open','Program sesuai filter')}${metricCard('Peserta Training',summary.participants,'users','Record peserta')}${metricCard('Status Continue',summary.status.Continue||0,'play-circle','Peserta aktif','metric-gold')}${metricCard('Status Close',summary.status.Close||0,'check-circle-2','Peserta selesai','metric-green')}${metricCard('Status Hold',summary.status.Hold||0,'pause-circle','Peserta ditahan','metric-purple')}${metricCard('Status Cancel',summary.status.Cancel||0,'x-circle','Peserta dibatalkan','metric-red')}</div>${graphs}
+    <div class=\"card section-card\"><div class=\"section-head\"><div><h2>Master Data Training</h2><p>${fmtNumber(data.total)} record peserta · Setiap baris mewakili satu peserta pada satu program.</p></div></div><div class=\"section-body\"><div class=\"toolbar\"><div class=\"search-box\"><i data-lucide=\"search\"></i><input id=\"trainingSearch\" class=\"search-input\" aria-label=\"Cari peserta training berdasarkan NIK, nama, departemen, program, atau PIC\" value=\"${esc(appState.trainingSearch)}\" placeholder=\"Cari NIK, nama, departemen, program, PIC...\"></div><div class=\"toolbar-right\"><select id=\"trainingSortBy\" class=\"field-select\" aria-label=\"Urutkan peserta training\">${optionsHtml([{value:'Employee Name',label:'Urutkan: Nama Karyawan'},{value:'Employee ID',label:'Urutkan: NIK'},{value:'Start Date',label:'Urutkan: Tanggal Mulai'},{value:'Training Code',label:'Urutkan: Program'},{value:'Training Unit',label:'Urutkan: Unit'},{value:'PIC',label:'Urutkan: PIC'},{value:'Position',label:'Urutkan: Jabatan'},{value:'Status',label:'Urutkan: Status'},{value:'Remarks',label:'Urutkan: Remarks'}],appState.trainingSortBy)}</select><select id=\"trainingSortDir\" class=\"field-select\" aria-label=\"Arah urutan\">${optionsHtml([{value:'asc',label:'A–Z / Lama–Baru'},{value:'desc',label:'Z–A / Baru–Lama'}],appState.trainingSortDir)}</select></div></div><div class=\"grid grid-4\" style=\"margin-top:10px\">
+      <div><label class=\"field-label\">Year</label><select class=\"field-select training-filter\" data-filter=\"Year\"><option value=\"\">Semua Tahun</option>${optionsHtml(appState.init.options.years,appState.trainingFilters.Year)}</select></div>
+      <div><label class=\"field-label\">Month</label><select class=\"field-select training-filter\" data-filter=\"Month\"><option value=\"\">Semua Bulan</option>${optionsHtml(Array.from({length:12},(_,i)=>({value:String(i+1).padStart(2,'0'),label:new Date(2000,i,1).toLocaleDateString('id-ID',{month:'long'})})),appState.trainingFilters.Month)}</select></div>
+      <div><label class=\"field-label\">Week</label><select class=\"field-select training-filter\" data-filter=\"Week\"><option value=\"\">Semua Week</option>${optionsHtml([1,2,3,4,5],appState.trainingFilters.Week)}</select></div>
+      <div><label class=\"field-label\">Jobsite</label><select class=\"field-select training-filter\" data-filter=\"Jobsite\"><option value=\"\">Semua Jobsite</option>${optionsHtml(appState.init.options.jobsites,appState.trainingFilters.Jobsite)}</select></div>
+      <div><label class=\"field-label\">Training Code</label><select class=\"field-select training-filter\" data-filter=\"Training Code\"><option value=\"\">Semua Program Type</option>${optionsHtml(appState.init.options.programTypes.map(p=>({value:p.code,label:p.code+' · '+p.name})),appState.trainingFilters['Training Code'])}</select></div>
+      <div><label class=\"field-label\">Training Unit</label><select class=\"field-select training-filter\" data-filter=\"Training Unit\"><option value=\"\">Semua Unit</option>${optionsHtml(appState.init.options.trainingUnits,appState.trainingFilters['Training Unit'])}</select></div>
+      <div><label class=\"field-label\">Training Versatility</label><select class=\"field-select training-filter\" data-filter=\"Training Versatility\"><option value=\"\">Semua Versatility</option>${optionsHtml(appState.init.options.trainingVersatility,appState.trainingFilters['Training Versatility'])}</select></div>
+      <div><label class=\"field-label\">PIC</label><select class=\"field-select training-filter\" data-filter=\"PIC\"><option value=\"\">Semua PIC</option>${optionsHtml(appState.init.options.pics,appState.trainingFilters.PIC)}</select></div>
+      <div><label class=\"field-label\">Position</label><select class=\"field-select training-filter\" data-filter=\"Position\"><option value=\"\">Semua Posisi</option>${optionsHtml(appState.init.options.positions,appState.trainingFilters.Position)}</select></div>
+      <div><label class=\"field-label\">Status</label><select class=\"field-select training-filter\" data-filter=\"Status\"><option value=\"\">Semua Status</option>${optionsHtml(['Continue','Close','Hold','Cancel'],appState.trainingFilters.Status)}</select></div>
+      <div><label class=\"field-label\">Remarks</label><select class=\"field-select training-filter\" data-filter=\"Remarks\"><option value=\"\">Semua Remarks</option>${optionsHtml(appState.init.options.trainingRemarks,appState.trainingFilters.Remarks)}</select></div>
+      <div><label class=\"field-label\">Custom Date · Dari</label><input class=\"field-control training-filter\" data-filter=\"startDate\" type=\"date\" value=\"${esc(appState.trainingFilters.startDate||'')}\"></div>
+      <div><label class=\"field-label\">Custom Date · Sampai</label><input class=\"field-control training-filter\" data-filter=\"endDate\" type=\"date\" value=\"${esc(appState.trainingFilters.endDate||'')}\"></div>
+      <div class=\"form-field\" style=\"display:flex;align-items:flex-end\"><button class=\"btn btn-outline\" data-action=\"reset-training-filters\"><i data-lucide=\"rotate-ccw\"></i> Reset Filter</button></div>
+    </div><div class=\"field-help\">Filter Daily menggunakan Custom Date dengan tanggal awal dan akhir sama; Weekly menggunakan Year, Month, dan Week; Monthly menggunakan Year dan Month; Yearly menggunakan Year. Week 1–5 saat ini mengikuti blok tanggal 1–7, 8–14, 15–21, 22–28, dan 29–akhir bulan.</div></div>
+    ${tableCard(rows,headers,r=>`<div class=\"mobile-record\"><div class=\"mobile-record-head\"><div><div class=\"mobile-record-title\">${esc(r['Employee Name'])}</div><div class=\"mobile-record-meta\">No. ${fmtNumber(r['No.'])} · ${esc(r['Employee ID'])} · ${esc(r.Position)}</div></div>${statusPill(r.Status)}</div><div class=\"mobile-record-grid\"><div><label>Program</label><span>${esc(r['Training Name']||r['Training Code'])}</span></div><div><label>Training Unit</label><span>${esc(r['Training Unit'])}</span></div><div><label>Jobsite / PIC</label><span>${esc(r.Jobsite)} · ${esc(r.PIC)}</span></div><div><label>Remarks</label><span>${esc(r.Remarks)}</span></div><div><label>Start Date</label><span>${dateLabel(r['Start Date'])}</span></div><div><label>End Date</label><span>${dateLabel(r['End Date'])}</span></div></div><div class=\"mobile-record-actions\"><button class=\"btn btn-blue btn-small\" data-action=\"view-training\" data-id=\"${esc(r['Record ID'])}\">Lihat Detail</button><button class=\"btn btn-outline btn-small\" data-action=\"edit-training\" data-id=\"${esc(r['Record ID'])}\">Update Monitoring</button></div></div>`, 'Master Data Training masih kosong','Pengajuan Training yang berhasil disubmit akan membentuk data peserta secara otomatis.')}
+    ${pagination(data.total,data.page,data.pageSize,'training-page')}</div>`;
+  document.getElementById('trainingSearch').addEventListener('input',debounce(async e=>{appState.trainingSearch=e.target.value;appState.trainingPage=1;appState.tableCardPages={};await renderTrainingMonitoring();},350));
+  document.getElementById('trainingSortBy').addEventListener('change',async e=>{appState.trainingSortBy=e.target.value;appState.trainingPage=1;await renderTrainingMonitoring();});
+  document.getElementById('trainingSortDir').addEventListener('change',async e=>{appState.trainingSortDir=e.target.value;appState.trainingPage=1;await renderTrainingMonitoring();});
+  document.querySelectorAll('.training-filter').forEach(el=>el.addEventListener('change',async e=>{appState.trainingFilters[e.target.dataset.filter]=e.target.value;appState.trainingPage=1;appState.tableCardPages={};await renderTrainingMonitoring();}));
+  refreshIcons();
+}
+
+function openTrainingDetail(recordId) {
+  const r=appState.trainingRows.find(x=>x['Record ID']===recordId);
+  if(!r) return toast('Record tidak tersedia pada halaman aktif.','error');
+  const body=`<div class=\"detail-grid\">${Object.entries(r).filter(([k])=>!['Record ID','Created At','Updated At','Is Deleted'].includes(k)).map(([k,v])=>`<div class=\"detail-item\"><label>${esc(k)}</label><span>${esc(Array.isArray(v)?v.join(', '):v||'—')}</span></div>`).join('')}</div>`;
+  showModal('Detail Training · '+r['Employee Name'],body,`<button class=\"btn btn-outline\" data-action=\"close-modal\">Tutup</button><button class=\"btn btn-primary\" data-action=\"edit-training\" data-id=\"${esc(recordId)}\">Update</button>`);
+}
+
+function parseArrayValue(value) {
+  if(Array.isArray(value)) return value;
+  try { const a=JSON.parse(value||'[]'); return Array.isArray(a)?a:[]; } catch(e) { return String(value||'').split(',').map(x=>x.trim()).filter(Boolean); }
+}
+async function openTrainingEdit(recordId) {
+  const r=appState.trainingRows.find(x=>x['Record ID']===recordId);
+  if(!r) return toast('Record tidak ditemukan. Silakan refresh data.','error');
+  const finalSelected=parseArrayValue(r['Final Versatility']);
+  const body=`<form id="trainingEditForm"><div class="notice info" style="margin-bottom:13px"><i data-lucide="info"></i><div>Probation Hand Over dihitung otomatis dari End Date dan Program Type. Anda dapat memasukkan tanggal manual sebagai override. Re-assessment Date dihitung otomatis +3 bulan dari Probation Hand Over.</div></div><div class="detail-grid" style="margin-bottom:13px"><div class="detail-item"><label>Nama Karyawan</label><span>${esc(r['Employee Name'])}</span></div><div class="detail-item"><label>NIK</label><span>${esc(r['Employee ID'])}</span></div><div class="detail-item"><label>Program</label><span>${esc(r['Training Name']||r['Training Code'])}</span></div><div class="detail-item"><label>Program Type</label><span>${esc((await apiCall('listTrainingPrograms')).find(p=>p['Program ID']===r['Program ID'])?.['Program Type']||r['Training Code'])}</span></div></div><div class="form-grid">
+    ${formField('Final Versatility','finalVersatility',pillSelect('finalVersatility',appState.init.options.practicalVersatility,finalSelected))}
+    ${formField('End Date','endDate',inputText('endDate',r['End Date']||'','','date'))}
+    ${formField('Post Test Score','postTestScore',inputText('postTestScore',r['Post Test Score']||'','','number','step="any"'))}
+    ${formField('TP Evaluation Score 1','tpEvaluationScore1',inputText('tpEvaluationScore1',r['TP Evaluation Score 1']||'','','number','step="any"'))}
+    ${formField('TP Evaluation Score 2','tpEvaluationScore2',inputText('tpEvaluationScore2',r['TP Evaluation Score 2']||'','','number','step="any"'))}
+    ${formField('HM Progress','hmProgress',inputText('hmProgress',r['HM Progress']||'','','number','step="any"'),'')}
+    ${formField('Probation Hand Over','probationHandOver',inputText('probationHandOver',r['Probation Hand Over']||'','','date'),false,'Isi manual hanya jika tanggal berbeda dari hasil perhitungan otomatis.')}
+    ${formField('Remarks','remarks',selectField('remarks',appState.init.options.trainingRemarks,r.Remarks),true)}
+    <div class="form-field full"><div class="notice"><i data-lucide="calendar-clock"></i><div>Re-assessment Date saat ini: <strong>${dateLabel(r["Re'assessment Date"])}</strong>. Sistem menghitung ulang otomatis ketika Probation Hand Over berubah.</div></div></div>
+  </div></form>`;
+  showModal('Update Monitoring Training',body,`<button class="btn btn-outline" data-action="close-modal">Batal</button><button class="btn btn-primary" data-action="save-training-edit" data-id="${esc(recordId)}">Simpan Perubahan</button>`);
+  refreshIcons();
+}
+
+let globalEventsBound_ = false;
+function bindGlobalEvents() {
+  if (globalEventsBound_) return;
+  globalEventsBound_ = true;
+  document.addEventListener('keydown',e=>{
+    const row=e.target.closest('[data-row-keyboard="true"]');
+    if(!row || (e.key!=='Enter' && e.key!==' ')) return;
+    e.preventDefault();
+    row.click();
+  });
+  document.addEventListener('click',async e=>{
+    if (!e.target.closest('.multi-select-wrap')) { document.querySelectorAll('.multi-select-panel:not(.hidden)').forEach(panel=>panel.classList.add('hidden')); document.querySelectorAll('[data-action="toggle-participant-versatility"]').forEach(button=>button.setAttribute('aria-expanded','false')); }
+    const nav=e.target.closest('[data-nav]'); if(nav){navigate(nav.dataset.nav);return;}
+    const btn=e.target.closest('[data-action]'); if(!btn)return;
+    const a=btn.dataset.action;
+    try {
+      if(a==='close-modal'){closeModal();return;}
+      if(a==='confirm-logout'){await loginHandleLogout_();return;}
+      if(a==='modal-backdrop' && e.target.classList.contains('modal-backdrop')){closeModal();return;}
+      if(a==='refresh-page'){invalidateApiResponseCache_();await renderPage();return;}
+      if(a==='employee-page'){appState.employeePage=Number(btn.dataset.page);await renderEmployees();return;}
+      if(a==='versatility-page'){appState.versatilityPage=Number(btn.dataset.page);await renderVersatility();return;}
+      if(a==='training-page'){appState.trainingPage=Number(btn.dataset.page);await renderTrainingMonitoring();return;}
+      if(a==='recruitment-page'){appState.recruitmentPage=Number(btn.dataset.page);await renderRecruitmentMonitoring();return;}
+      if(a==='table-card-page'){appState.tableCardPages[btn.dataset.tableKey]=Number(btn.dataset.page);await renderPage();return;}
+      if(a==='view-employee'){await viewEmployee(btn.dataset.nik,false);return;}
+      if(a==='edit-employee'){await viewEmployee(btn.dataset.nik,true);return;}
+      if(a==='save-employee'){const form=document.getElementById('employeeEditForm');const values={};new FormData(form).forEach((v,k)=>values[k]=v);const result=await apiCall('updateEmployee',btn.dataset.nik,values);toast(result.message);closeModal();await renderEmployees();return;}
+      if(a==='view-versatility'){await viewVersatility(btn.dataset.nik,false);return;}
+      if(a==='edit-versatility'){await viewVersatility(btn.dataset.nik,true);return;}
+      if(a==='save-versatility'){const form=document.getElementById('versatilityEditForm');const values={};new FormData(form).forEach((v,k)=>values[k]=v);const result=await apiCall('updateVersatility',btn.dataset.nik,values);toast(result.message);closeModal();await renderVersatility();return;}
+      if(a==='toggle-participant-versatility'){const index=btn.dataset.index;const wrap=btn.closest('.multi-select-wrap');const panel=wrap?.querySelector(`[data-multi-panel="${index}"]`);if(panel){const open=panel.classList.contains('hidden');document.querySelectorAll('.multi-select-panel').forEach(p=>p.classList.add('hidden'));document.querySelectorAll('[data-action="toggle-participant-versatility"]').forEach(button=>button.setAttribute('aria-expanded','false'));panel.classList.toggle('hidden',!open);btn.setAttribute('aria-expanded',open?'true':'false');if(open)wrap.querySelector(`[data-versatility-filter="${index}"]`)?.focus();}return;}
+      if(a==='clear-participant-versatility'){const index=Number(btn.dataset.index);const select=document.querySelector(`[data-initial-versatility="${index}"]`);if(select)Array.from(select.options).forEach(o=>o.selected=false);document.querySelectorAll(`[data-versatility-option="${index}"]`).forEach(box=>box.checked=false);captureParticipantInputs();updateParticipantVersatilityDisplay(index);return;}
+      if(a==='candidate-tab'){appState.candidateTab=btn.dataset.tab;await renderCandidates();return;}
+      if(a==='save-card-progress'){const select=document.querySelector(`[data-card-progress="${btn.dataset.id}"]`);const result=await apiCall('updateOrientationProgress',btn.dataset.id,select.value);toast(result.message);await renderCandidates();return;}
+      if(a==='candidate-detail'){await showCandidateDetail(btn.dataset.id);return;}
+      if(a==='edit-candidate-stage'){await openCandidateStageEdit(btn.dataset.id,btn.dataset.stage);return;}
+      if(a==='save-candidate-stage'){
+        const fd=new FormData(document.getElementById('candidateStageForm'));const stage=btn.dataset.stage,id=btn.dataset.id;let result;
+        if(stage==='interview') result=await apiCall('saveCandidateInterview',{candidateId:id,fullName:fd.get('fullName'),position:fd.get('position'),interviewDate:fd.get('interviewDate'),recruitmentCategory:fd.get('recruitmentCategory'),jobsite:fd.get('jobsite'),theoryScore:fd.get('theoryScore'),interviewResult:fd.get('interviewResult'),remarks:fd.get('remarks')});
+        if(stage==='practical') result=await apiCall('savePracticalTest',{candidateId:id,testDate:fd.get('testDate'),score:fd.get('score'),result:fd.get('result'),versatility:selectedValues(document.getElementById('candidateStageForm').elements.versatility)});
+        if(stage==='card') result=await apiCall('saveOrientationCard',{candidateId:id,employeeNik:fd.get('employeeNik'),bastNumber:fd.get('bastNumber'),requestDate:fd.get('requestDate'),progress:fd.get('progress')});
+        if(stage==='refresh') result=await apiCall('saveNewEmployeeRefresh',{candidateId:id,refreshDate:fd.get('refreshDate'),location:fd.get('location'),score:fd.get('score')});
+        toast(result.message);closeModal();await showCandidateDetail(id);return;
+      }
+      if(a==='archive-candidate'){if(!confirm('Arsipkan kandidat ini? Riwayat proses akan tetap disimpan.'))return;const result=await apiCall('deleteCandidate',btn.dataset.id);toast(result.message);await renderRecruitmentMonitoring();return;}
+      if(a==='reset-recruitment-filters'){appState.recruitmentFilters={};appState.recruitmentSearch='';appState.recruitmentProgress='';appState.recruitmentPage=1;appState.tableCardPages={};await renderRecruitmentMonitoring();return;}
+      if(a==='orientation-tab'){appState.orientationTab=btn.dataset.tab;await renderOrientationAttendance();return;}
+      if(a==='load-orientation-date'){appState.orientationDate=document.getElementById('orientationDate').value;await renderOrientationAttendance();return;}
+      if(a==='save-orientation-attendance'){
+        const id=btn.dataset.id;const time=document.querySelector(`[data-att-time="${id}"]`).value;const status=document.querySelector(`[data-att-status="${id}"]`).value;
+        const site=document.querySelector(`[data-att-site="${id}"]`).value;const location=document.querySelector(`[data-att-location="${id}"]`).value;const row=await apiCall('saveOrientationAttendance',{candidateId:id,date:appState.orientationDate,returnTime:time,status:status,site:site,location:location});toast(row.message);await renderOrientationAttendance();return;
+      }
+      if(a==='open-close-orientation'){await openCloseOrientation(btn.dataset.id);return;}
+      if(a==='pick-participant'){
+        const index=Number(btn.dataset.index);const result=await apiCall('searchEmployees',btn.dataset.nik);
+        const emp=result.find(r=>r.nik===btn.dataset.nik);if(emp)selectParticipant(index,emp);return;
+      }
+      if(a==='clear-participant'){captureParticipantInputs();const index=Number(btn.dataset.index);appState.trainingParticipants[index]={};const cards=document.getElementById('participantCards');cards.innerHTML=renderParticipantCards();attachParticipantSearch();bindParticipantVersatility();return;}
+      if(a==='reset-training-form'){appState.trainingParticipants=[{}];await renderTrainingRequest();return;}
+      if(a==='focus-attendance-time'){const input=document.querySelector(`[data-att-time="${btn.dataset.id}"]`);input?.focus();return;}
+      if(a==='focus-training-time'){const input=document.querySelector(`[data-training-time="${btn.dataset.id}"]`);input?.focus();return;}
+      if(a==='load-training-attendance'){appState.trainingProgramId=document.getElementById('trainingProgramId').value;appState.trainingAttendanceDate=document.getElementById('trainingAttendanceDate').value;await renderTrainingAttendance();return;}
+      if(a==='save-training-attendance'){
+        const id=btn.dataset.id;const time=document.querySelector(`[data-training-time="${id}"]`).value;const status=document.querySelector(`[data-training-status="${id}"]`).value;
+        const result=await apiCall('saveTrainingAttendance',{recordId:id,programId:appState.trainingProgramId,date:appState.trainingAttendanceDate,returnTime:time,status:status});toast(result.message);await renderTrainingAttendance();return;
+      }
+      if(a==='edit-training'){await openTrainingEdit(btn.dataset.id);return;}
+      if(a==='view-training'){openTrainingDetail(btn.dataset.id);return;}
+      if(a==='reset-training-filters'){appState.trainingFilters={};appState.trainingSearch='';appState.trainingPage=1;appState.tableCardPages={};await renderTrainingMonitoring();return;}
+      if(a==='save-training-edit'){
+        const id=btn.dataset.id;const form=document.getElementById('trainingEditForm');const values=new FormData(form);
+        const result=await apiCall('updateTrainingRecord',id,{finalVersatility:selectedValues(form.elements.finalVersatility),endDate:values.get('endDate'),postTestScore:values.get('postTestScore'),tpEvaluationScore1:values.get('tpEvaluationScore1'),tpEvaluationScore2:values.get('tpEvaluationScore2'),hmProgress:values.get('hmProgress'),probationHandOver:values.get('probationHandOver'),remarks:values.get('remarks')});
+        toast(result.message);closeModal();await renderTrainingMonitoring();return;
+      }
+    } catch(err){toast(err.message||String(err),'error');}
+  });
+  document.getElementById('menuToggle').addEventListener('click',()=>setMobileNav(true));
+  document.getElementById('brandToggle').addEventListener('click',toggleSidebar);
+  document.getElementById('sidebarClose').addEventListener('click',()=>setMobileNav(false));
+  document.getElementById('sidebarBackdrop').addEventListener('click',()=>setMobileNav(false));
+}
+
+async function openCloseOrientation(candidateId) {
+  const rows=await apiCall('getOrientationCloseList');
+  const r=rows.find(x=>x.candidateId===candidateId);
+  if(!r) return toast('Kandidat tidak tersedia untuk Close Orientasi.','error');
+  const body=`<form id="closeOrientationForm"><div class="detail-grid" style="margin-bottom:13px"><div class="detail-item"><label>Nama Karyawan</label><span>${esc(r.name)}</span></div><div class="detail-item"><label>NI Karyawan</label><span>${esc(r.nik)}</span></div><div class="detail-item"><label>Posisi</label><span>${esc(r.position)}</span></div><div class="detail-item"><label>Orientasi</label><span>${fmtNumber(r.orientationDay)} hari hadir</span></div></div><div class="notice" style="margin-bottom:13px"><i data-lucide="info"></i><div>Orientasi dihitung dari jumlah tanggal unik dengan status Hadir. Tanggal dengan status Ijin, Sakit, Alpa, STB, atau Belum Absen tidak dihitung. Jika status kehadiran pada tanggal tertentu diubah menjadi Hadir, hitungan akan diperbarui.</div></div><div class="form-grid">${formField('Tanggal Close Orientasi','closeDate',inputText('closeDate',today(),'','date'),true)}${formField('Nilai Orientasi','score',inputText('score','','Masukkan nilai','number','step="any"'),true)}</div></form>`;
+  showModal('Close Orientasi · '+r.name,body,`<button class="btn btn-outline" data-action="close-modal">Batal</button><button class="btn btn-primary" data-action="submit-close-orientation" data-id="${esc(candidateId)}">Submit Close</button>`);
+  refreshIcons();
+}
+
+// Add action for Close Orientasi after the global click handler is registered.
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-action="submit-close-orientation"]');if(!b)return;
+  try{const form=document.getElementById('closeOrientationForm');const fd=new FormData(form);const r=await apiCall('closeOrientation',{candidateId:b.dataset.id,closeDate:fd.get('closeDate'),score:fd.get('score')});toast(r.message);closeModal();await renderOrientationAttendance();}
+  catch(err){toast(err.message,'error');}
+});
+
+
+/* =============================================================
+   G-TCMS GLOBAL MOTION CONTROLLER
+   Applies consistently to V1/V2 modules and newly rendered content.
+   ============================================================= */
+let gtcmsMotionObserver=null;
+let gtcmsMotionMutationObserver=null;
+let gtcmsMotionScanQueued=false;
+let gtcmsCurrentSpotlight=null;
+function gtcmsRevealTargets(root=document){
+  const selector=[
+    '#pageContent .page-heading','#pageContent > .grid','#pageContent > .card','#pageContent .card',
+    '#pageContent > .notice','#pageContent > .tab-row','#pageContent > .toolbar',
+    '#pageContent .section-card','#pageContent .metric-card','#pageContent .notice',
+    '#pageContent .table-container','#pageContent .mobile-list',
+    '#pageContent .v2-kpi-grid','#pageContent .v2-chart-grid',
+    '#pageContent .v2-entry-card','#pageContent .v2-target-card',
+    '#pageContent .v2-analytics-card','#pageContent .v2-induction-mobile-card',
+    '#pageContent .v2-simper-card','#modalHost .modal','#toastHost .toast'
+  ].join(',');
+  const nodes=[];
+  if(root.nodeType===1 && root.matches?.(selector)) nodes.push(root);
+  if(root.querySelectorAll) nodes.push(...root.querySelectorAll(selector));
+  nodes.forEach(el=>{
+    if(el.classList.contains('gtcms-reveal-pending')) return;
+    if(el.closest('#appLoading')) return;
+    el.classList.add('gtcms-reveal-pending');
+    if(!gtcmsMotionObserver){el.classList.add('gtcms-revealed');return;}
+    gtcmsMotionObserver.observe(el);
+  });
+}
+function gtcmsScheduleRevealScan(){
+  if(gtcmsMotionScanQueued) return;
+  gtcmsMotionScanQueued=true;
+  requestAnimationFrame(()=>{
+    gtcmsMotionScanQueued=false;
+    gtcmsRevealTargets(document.getElementById('pageContent')||document);
+    gtcmsRevealTargets(document.getElementById('modalHost')||document);
+    gtcmsRevealTargets(document.getElementById('toastHost')||document);
+  });
+}
+function gtcmsInitScrollReveal(){
+  if('IntersectionObserver' in window){
+    gtcmsMotionObserver=new IntersectionObserver(entries=>{
+      entries.forEach(entry=>{
+        if(!entry.isIntersecting) return;
+        entry.target.classList.add('gtcms-revealed');
+        gtcmsMotionObserver.unobserve(entry.target);
+      });
+    },{root:null,rootMargin:'0px 0px -28px 0px',threshold:.055});
+  }
+  gtcmsRevealTargets(document);
+  if('MutationObserver' in window){
+    gtcmsMotionMutationObserver=new MutationObserver(records=>{
+      const added=[];
+      records.forEach(record=>record.addedNodes.forEach(node=>{
+        if(node.nodeType===1 && !node.classList?.contains('gtcms-cursor')) added.push(node);
+      }));
+      if(added.length) gtcmsScheduleRevealScan();
+    });
+    gtcmsMotionMutationObserver.observe(document.body,{childList:true,subtree:true});
+  }
+}
+function gtcmsInitSpotlight(){
+  if(!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  document.addEventListener('pointermove',event=>{
+    const card=event.target.closest('.card');
+    if(gtcmsCurrentSpotlight && gtcmsCurrentSpotlight!==card){
+      gtcmsCurrentSpotlight.classList.remove('gtcms-spotlight-active');
+      gtcmsCurrentSpotlight.style.removeProperty('--gtcms-spot-x');
+      gtcmsCurrentSpotlight.style.removeProperty('--gtcms-spot-y');
+    }
+    if(!card){gtcmsCurrentSpotlight=null;return;}
+    gtcmsCurrentSpotlight=card;
+    const rect=card.getBoundingClientRect();
+    card.style.setProperty('--gtcms-spot-x',`${event.clientX-rect.left}px`);
+    card.style.setProperty('--gtcms-spot-y',`${event.clientY-rect.top}px`);
+    card.classList.add('gtcms-spotlight-active');
+  },{passive:true});
+  document.addEventListener('pointerout',event=>{
+    if(!gtcmsCurrentSpotlight) return;
+    if(!event.relatedTarget || !gtcmsCurrentSpotlight.contains(event.relatedTarget)){
+      gtcmsCurrentSpotlight.classList.remove('gtcms-spotlight-active');
+      gtcmsCurrentSpotlight=null;
+    }
+  },{passive:true});
+}
+function gtcmsInitCustomCursor(){
+  const finePointer=window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(!finePointer || reduced) return;
+  const cursor=document.createElement('div');
+  cursor.className='gtcms-cursor';cursor.setAttribute('aria-hidden','true');
+  cursor.innerHTML='<span class="gtcms-cursor-ring"></span><span class="gtcms-cursor-dot"></span>';
+  document.body.appendChild(cursor);
+  const ring=cursor.querySelector('.gtcms-cursor-ring');
+  const dot=cursor.querySelector('.gtcms-cursor-dot');
+  let frame=0,lastX=-100,lastY=-100;
+  const move=event=>{
+    lastX=event.clientX;lastY=event.clientY;
+    if(frame) return;
+    frame=requestAnimationFrame(()=>{
+      const point=`translate3d(${lastX}px,${lastY}px,0)`;
+      ring.style.transform=point;dot.style.transform=point;
+      cursor.classList.add('is-visible');frame=0;
+    });
+    const target=event.target.closest('a,button,[role="button"],.nav-item,.tab-button,.icon-action,.card[tabindex]');
+    cursor.classList.toggle('is-interactive',!!target);
+  };
+  document.addEventListener('pointermove',move,{passive:true});
+  document.addEventListener('pointerdown',()=>cursor.classList.add('is-pressed'),{passive:true});
+  document.addEventListener('pointerup',()=>cursor.classList.remove('is-pressed'),{passive:true});
+  document.addEventListener('pointerleave',()=>cursor.classList.remove('is-visible'));
+  document.addEventListener('pointerenter',()=>cursor.classList.add('is-visible'));
+  document.body.classList.add('gtcms-custom-cursor');
+}
+function gtcmsInitMaterialRipple(){
+  document.addEventListener('pointerdown',event=>{
+    const target=event.target.closest('.btn,.icon-button,.tab-button,.nav-item,.icon-action');
+    if(!target || target.disabled || event.button!==0) return;
+    const rect=target.getBoundingClientRect();
+    const diameter=Math.max(rect.width,rect.height)*1.65;
+    const ripple=document.createElement('span');
+    ripple.className='gtcms-ripple';
+    ripple.style.width=`${diameter}px`;ripple.style.height=`${diameter}px`;
+    ripple.style.left=`${event.clientX-rect.left-diameter/2}px`;
+    ripple.style.top=`${event.clientY-rect.top-diameter/2}px`;
+    target.appendChild(ripple);
+    ripple.addEventListener('animationend',()=>ripple.remove(),{once:true});
+    window.setTimeout(()=>ripple.remove(),800);
+  },{passive:true});
+}
+function gtcmsInitGlobalMotion(){
+  document.documentElement.dataset.gtcmsUiMotion='v05';
+  gtcmsInitScrollReveal();
+  gtcmsInitSpotlight();
+  gtcmsInitCustomCursor();
+  gtcmsInitMaterialRipple();
+}
+
+document.getElementById('splashRetry')?.addEventListener('click', boot);
+gtcmsInitGlobalMotion();
+window.addEventListener('load',boot);
+</script>

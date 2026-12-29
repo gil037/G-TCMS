@@ -1,0 +1,721 @@
+<script>
+/* G-TCMS V2 modules. Loaded after App.html; V1 handlers and pages remain intact. */
+Object.assign(PAGE_TITLES, {
+  v2_mentoring:['Mentoring Karyawan','Pengelolaan assessment, rekap observasi, target mingguan, dan monitoring mentoring.'],
+  v2_induction:['Induksi Karyawan','Penginputan manual, assessment mandiri berbasis soal sesuai jabatan, monitoring hasil, serta tautan dan QR.'],
+  v2_simulator:['Simulator Training','Penginputan manual, Self Absensi foto, dan monitoring rencana berikutnya.'],
+  v2_simper_lvb:['Pendaftaran Simper LV dan BUS','Pendaftaran karyawan internal maupun eksternal untuk proses SIMPER.'],
+  v2_monitor_simper_lvb:['Monitoring Simper LV dan BUS','Monitoring proses, pemegang SIMPER, kuota Actual MP vs Max MP, dan reminder jadwal.'],
+  v2_permissions:['User Permission & Settings','Pengaturan akun pengguna, Role, dan hak akses menu G-TCMS.']
+});
+appState.v2 = {
+  mentoringTab:'overview', mentoringSearch:'', mentoringFilters:{}, mentoringPage:1, mentoringSortBy:'name', mentoringSortDir:'asc', mentoringYear:today().slice(0,4), mentoringMonth:today().slice(5,7), mentoringMode:'monthly', mentoringWeekStart:'', mentoringStartDate:'', mentoringEndDate:'', mentoringSelectedNiks:[], mentoringSelectedData:{},
+  inductionTab:'overview', inductionCount:1, inductionEntries:[{}], inductionSearch:'', inductionPage:1, inductionPageSize:10, inductionYear:today().slice(0,4), inductionMonth:today().slice(5,7), inductionMode:'monthly', inductionWeekStart:'', inductionStartDate:'', inductionEndDate:'', inductionFilters:{},
+  simulatorTab:'overview', simulatorCount:1, simulatorEntries:[{}], simulatorSearch:'', simulatorPage:1, simulatorYear:today().slice(0,4), simulatorMonth:today().slice(5,7), simulatorMode:'monthly', simulatorWeekStart:'', simulatorStartDate:'', simulatorEndDate:'', simulatorFilters:{},
+  simperRegSearch:'', simperRegUnit:'', simperRegPage:1, simperRegFilters:{}, simperRegSortBy:'TGL PENGAJUAN', simperRegSortDir:'desc', simperSelectedEmployee:null, simperEmployeeOptions:[], simperTab:'overview', simperUnit:'LV', simperProcessUnit:'ALL', simperSearch:'', simperStatus:'', simperPage:1, simperYear:today().slice(0,4), simperMonth:today().slice(5,7), simperMode:'all', simperWeekStart:'', simperStartDate:'', simperEndDate:'', simperHolderSearch:'', simperHolderStatus:'', simperHolderPage:1, simperHolderRows:[], simperProcessRows:[], simperRatioRows:[], inductionDate:today(), inductionTrainer:'', simulatorDate:today(), permissionsTab:'accounts', permissionRole:'Supervisor Trainer', permissionSettings:null
+};
+
+function v2el(id){return document.getElementById(id);}
+function v2FiniteNumber_(value,fallback=0){if(value===null||value===undefined||String(value).trim()==='')return fallback;const n=Number(String(value).trim().replace(',','.'));return Number.isFinite(n)?n:fallback;}
+function v2ScoreText_(value,method){if(value===null||value===undefined||String(value).trim()==='')return String(method||'').toLowerCase()==='manual'?'Tidak dinilai (Input Manual)':'Belum ada nilai assessment';const n=Number(String(value).trim().replace(',','.'));return Number.isFinite(n)?n.toFixed(2):(String(method||'').toLowerCase()==='manual'?'Tidak dinilai (Input Manual)':'Belum ada nilai assessment');}
+function v2EscapeDate(value){return esc(String(value||'').slice(0,10));}
+function v2Options(values, selected, placeholder){return optionsHtml(values||[],selected,placeholder);}
+function v2PageToolbar(title,desc,action=''){return `<div class="page-heading"><div><div class="eyebrow">G-TCMS Version 2.0 · Training Center</div><h1>${esc(title)}</h1><p>${esc(desc)}</p></div>${action?`<div class="heading-actions">${action}</div>`:''}</div>`;}
+function v2Tabs(items,active,action){return `<div class="tab-row v2-tabs">${items.map(x=>`<button class="tab-button ${active===x.id?'active':''}" data-action="${action}" data-tab="${x.id}">${esc(x.label)}</button>`).join('')}</div>`;}
+function v2Field(label,name,value='',type='text',placeholder='',required=false){return `<div class="form-field"><label class="field-label" for="${esc(name)}">${esc(label)}${required?' <span class="required">*</span>':''}</label><input class="field-control" id="${esc(name)}" name="${esc(name)}" type="${esc(type)}" value="${esc(value)}" placeholder="${esc(placeholder)}" ${required?'required':''}></div>`;}
+function v2Select(label,name,values,selected='',placeholder='Pilih',required=false){return `<div class="form-field"><label class="field-label" for="${esc(name)}">${esc(label)}${required?' <span class="required">*</span>':''}</label><select class="field-select" id="${esc(name)}" name="${esc(name)}" ${required?'required':''}>${optionsHtml(values,selected,placeholder)}</select></div>`;}
+function v2FilterHeader(title,desc){return `<div class="v2-filter-head"><div><strong>${esc(title)}</strong><span>${esc(desc)}</span></div></div>`;}
+function v2PeriodFilter(prefix,state,allowWeek=true){
+  const years=(appState.init.options.years||[]).map(y=>({value:String(y),label:String(y)}));
+  const months=Array.from({length:12},(_,i)=>({value:String(i+1).padStart(2,'0'),label:new Date(2000,i,1).toLocaleDateString('id-ID',{month:'long'})}));
+  const mode=state.mode||'monthly';
+  const weeks=v2ClientWeeks_(Number(state.year),Number(state.month));
+  return `<div class="v2-period-filter"><div class="v2-period-title"><i data-lucide="calendar-range"></i><strong>Filter Periode</strong></div><div class="v2-period-grid">
+    <div><label class="field-label" for="${prefix}Year">Tahun</label><select id="${prefix}Year" class="field-select" data-v2-period="year" data-prefix="${prefix}">${optionsHtml(years,state.year)}</select></div>
+    <div><label class="field-label" for="${prefix}Month">Bulan</label><select id="${prefix}Month" class="field-select" data-v2-period="month" data-prefix="${prefix}">${optionsHtml(months,state.month)}</select></div>
+    <div><label class="field-label" for="${prefix}Mode">Tampilan</label><select id="${prefix}Mode" class="field-select" data-v2-period="mode" data-prefix="${prefix}">${optionsHtml([{value:'monthly',label:'Bulanan'},{value:'weekly',label:'Mingguan'},{value:'custom',label:'Custom Date'}],mode)}</select></div>
+    ${mode==='weekly'?`<div><label class="field-label" for="${prefix}Week">Week (Senin–Minggu)</label><select id="${prefix}Week" class="field-select" data-v2-period="weekStart" data-prefix="${prefix}">${optionsHtml(weeks.map(w=>({value:w.start,label:w.label})),state.weekStart,'Pilih Week')}</select></div>`:''}
+    ${mode==='custom'?`<div><label class="field-label" for="${prefix}Start">Tanggal Mulai</label><input id="${prefix}Start" class="field-control" type="date" data-v2-period="startDate" data-prefix="${prefix}" value="${esc(state.startDate||'')}"></div><div><label class="field-label" for="${prefix}End">Tanggal Akhir</label><input id="${prefix}End" class="field-control" type="date" data-v2-period="endDate" data-prefix="${prefix}" value="${esc(state.endDate||'')}"></div>`:''}
+  </div><div class="v2-period-hint">${mode==='weekly'?'Minggu mengikuti kalender Senin–Minggu.':mode==='custom'?'Pilih tanggal awal dan akhir untuk rentang khusus.':'Menampilkan seluruh transaksi pada bulan yang dipilih.'}</div></div>`;
+}
+function v2ClientWeeks_(year,month){
+  const y=Number(year),m=Number(month);
+  if(!Number.isInteger(y)||y<2000||y>2100||!Number.isInteger(m)||m<1||m>12)return [];
+  const monthStart=new Date(Date.UTC(y,m-1,1)),monthEnd=new Date(Date.UTC(y,m,0));
+  if(!Number.isFinite(monthStart.getTime())||!Number.isFinite(monthEnd.getTime()))return [];
+  const first=new Date(monthStart);first.setUTCDate(first.getUTCDate()-((first.getUTCDay()+6)%7));const out=[];
+  for(let i=0;i<6;i++){
+    const a=new Date(first);a.setUTCDate(a.getUTCDate()+7*i);const b=new Date(a);b.setUTCDate(b.getUTCDate()+6);
+    if(b<monthStart||a>monthEnd)continue;
+    const start=Number.isFinite(a.getTime())?a.toISOString().slice(0,10):'';
+    const end=Number.isFinite(b.getTime())?b.toISOString().slice(0,10):'';
+    if(!start||!end)continue;
+    out.push({start,end,label:`Week ${out.length+1} · ${start} – ${end}`});
+  }
+  return out;
+}
+function v2AddDaysClient(date,days){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(date||'')))return '';const d=new Date(date+'T00:00:00Z');if(!Number.isFinite(d.getTime()))return '';d.setUTCDate(d.getUTCDate()+Number(days||0));return Number.isFinite(d.getTime())?d.toISOString().slice(0,10):'';}
+function v2PeriodParams(state){
+  const mode=state.mode||'monthly';
+  if(mode==='custom')return {mode:'custom',startDate:state.startDate||'',endDate:state.endDate||''};
+  if(mode==='weekly')return {year:Number(state.year),month:Number(state.month),mode:'weekly',weekStart:state.weekStart||''};
+  return {year:Number(state.year),month:Number(state.month),mode:'monthly'};
+}
+function v2PeriodDateRange(state){
+  const mode=state.mode||'monthly';
+  if(mode==='custom')return {startDate:state.startDate||'',endDate:state.endDate||''};
+  if(mode==='weekly'){
+    const week=v2ClientWeeks_(Number(state.year),Number(state.month)).find(w=>w.start===state.weekStart);
+    return week?{startDate:week.start,endDate:week.end}:{startDate:'',endDate:''};
+  }
+  const year=Number(state.year),month=Number(state.month);
+  if(!Number.isInteger(year)||year<2000||year>2100||!Number.isInteger(month)||month<1||month>12)return {startDate:'',endDate:''};
+  const lastDay=new Date(Date.UTC(year,month,0)).getUTCDate();
+  return {startDate:year+'-'+String(month).padStart(2,'0')+'-01',endDate:year+'-'+String(month).padStart(2,'0')+'-'+String(lastDay).padStart(2,'0')};
+}
+
+function v2KpiGrid(items){return `<div class="grid grid-4 v2-kpi-grid ${items.length===5?'v2-kpi-five':''}">${items.map(x=>metricCard(x[0],x[1],x[2],x[3]||'',x[4]||'')).join('')}</div>`;}
+function v2AnalyticsCard(title,desc,bars){return `<div class="card v2-analytics-card"><div class="section-head"><div><h2>${esc(title)}</h2><p>${esc(desc||'')}</p></div></div><div class="section-body">${renderBars(bars||{},10)}</div></div>`;}
+function v2RecordLink(url,label){return url?`<a class="v2-file-link" href="${esc(url)}" target="_blank" rel="noopener">${esc(label||'Buka File')} <i data-lucide="external-link"></i></a>`:'—';}
+function v2EmptyRows(text){return `<div class="empty-state"><i data-lucide="inbox"></i><strong>${esc(text)}</strong><span>Data akan muncul setelah transaksi tersedia.</span></div>`;}
+function v2DateId(value){const p=String(value||'').slice(0,10).split('-');return p.length===3?p[2]+'-'+p[1]+'-'+p[0]:String(value||'');}
+function v2WeekRangeId(week){return week?v2DateId(week.start)+' - '+v2DateId(week.end):'—';}
+function v2WaHref(phone){let p=String(phone||'').replace(/[^0-9]/g,'');if(!p)return '';if(p.startsWith('0'))p='62'+p.slice(1);else if(p.startsWith('8'))p='62'+p;return 'https://wa.me/'+p;}
+function v2CopyRows(rows){const text=(rows||[]).map((r,i)=>`${r.no||i+1} - ${r.nik||''} - ${r.name||''} - ${r.position||''} - ${r.phone||''}`).join('\n');if(!text)return toast('Pilih minimal satu data mentoring.','warning');return v2CopyText(text);}
+function v2MentoringWeeklyChart(weeks){const max=Math.max(1,...(weeks||[]).map(w=>Number(w.total||0)));return `<div class="v2-weekly-chart">${(weeks||[]).map(w=>{const val=Number(w.total||0),height=Math.max(val?6:2,Math.round(val/max*100));return `<div class="v2-week-bar" title="${esc(v2WeekRangeId(w))}: ${val} karyawan"><div class="v2-week-value">${val}</div><div class="v2-week-bar-track"><div class="v2-week-bar-fill" style="height:${height}%"></div></div><div class="v2-week-label">Week ${w.week}</div><div class="v2-week-dates">${esc(w.start.slice(8,10)+'-'+w.start.slice(5,7))} – ${esc(w.end.slice(8,10)+'-'+w.end.slice(5,7))}</div></div>`;}).join('')}</div>`;}
+function v2MentoringMasterTable(rows,selected){
+ if(!rows||!rows.length)return v2EmptyRows('Data mentoring tidak ditemukan');
+ const sort=(label,key)=>`<button type="button" class="table-sort-button" data-action="v2-mentoring-sort" data-sort-by="${key}">${label}<i data-lucide="arrow-up-down"></i></button>`;
+ const rowHtml=r=>`<tr class="v2-mentoring-row" data-action="v2-view-mentoring" data-nik="${esc(r.nik)}"><td class="v2-select-cell"><input type="checkbox" aria-label="Pilih ${esc(r.name)}" data-mentoring-select="${esc(r.nik)}" ${selected.includes(r.nik)?'checked':''}></td><td>${esc(r.nik)}</td><td>${esc(r.name)}</td><td>${esc(r.department)}</td><td>${esc(r.position)}</td><td>${esc(r.trainer||'—')}</td><td>${dateLabel(r.mentoringDate)}</td><td>${statusPill(r.status)}</td></tr>`;
+ const mobile=rows.map(r=>`<div class="v2-mentoring-mobile-card"><div class="v2-mentoring-mobile-top"><label class="v2-mobile-select"><input type="checkbox" data-mentoring-select="${esc(r.nik)}" ${selected.includes(r.nik)?'checked':''}> Pilih</label><span>${statusPill(r.status)}</span></div><button type="button" class="v2-mobile-detail" data-action="v2-view-mentoring" data-nik="${esc(r.nik)}"><strong>${esc(r.name)}</strong><span>${esc(r.nik)} · ${esc(r.department)}</span><span>${esc(r.position)} · ${esc(r.trainer||'Belum ada trainer')}</span><span>${dateLabel(r.mentoringDate)}</span></button></div>`).join('');
+ return `<div class="table-container v2-mentoring-table-wrap"><table class="data-table v2-mentoring-table"><thead><tr><th class="v2-select-cell">Pilih</th><th>${sort('NIK','nik')}</th><th>${sort('Nama','name')}</th><th>${sort('Departemen','department')}</th><th>${sort('Jabatan','position')}</th><th>${sort('Trainer','trainer')}</th><th>${sort('Tanggal Mentoring','mentoringDate')}</th><th>${sort('Status','status')}</th></tr></thead><tbody>${rows.map(rowHtml).join('')}</tbody></table></div><div class="v2-mentoring-mobile-list">${mobile}</div>`;
+}
+
+/* ------------------------------- Mentoring -------------------------------- */
+async function renderMentoring(){
+ const v=appState.v2,period=v2PeriodParams({year:v.mentoringYear,month:v.mentoringMonth,mode:v.mentoringMode,weekStart:v.mentoringWeekStart,startDate:v.mentoringStartDate,endDate:v.mentoringEndDate});
+ const listParams={search:v.mentoringSearch,page:v.mentoringPage,pageSize:25,sortBy:v.mentoringSortBy,sortDir:v.mentoringSortDir,...v.mentoringFilters};
+ const [list,overview,targets]=await Promise.all([apiCall('listMentoringMaster',listParams),apiCall('getMentoringOverview',period),apiCall('getMentoringTargetSettings',Number(v.mentoringYear),Number(v.mentoringMonth))]);
+ const rows=list.rows||[];v.mentoringCurrentRows=rows;v.mentoringSelectedData=v.mentoringSelectedData||{};rows.forEach(r=>{if((v.mentoringSelectedNiks||[]).includes(r.nik))v.mentoringSelectedData[r.nik]=r;});const weeks=overview.weeklySummary||[];
+ if(!weeks.some(w=>w.start===v.mentoringWeekStart))v.mentoringWeekStart=weeks[0]?.start||'';
+ const focusedWeek=weeks.find(w=>w.start===v.mentoringWeekStart)||weeks[0]||null,target=focusedWeek?.target;
+ const tabs=v2Tabs([{id:'overview',label:'Overview & Rekap'},{id:'input',label:'Input Mentoring'},{id:'master',label:'Master List Mentoring'}],v.mentoringTab,'v2-mentoring-tab');let content='';
+ if(v.mentoringTab==='overview'){
+  const unitRows=Object.keys(focusedWeek?.units||{}).sort((a,b)=>a.localeCompare(b,'id')).map(k=>({unit:k,total:focusedWeek.units[k]}));
+  content=`${v2PeriodFilter('mentoringPeriod',{year:v.mentoringYear,month:v.mentoringMonth,mode:v.mentoringMode,weekStart:v.mentoringWeekStart,startDate:v.mentoringStartDate,endDate:v.mentoringEndDate})}
+  ${v2KpiGrid([['Total Master Mentoring',overview.totalMaster,'users','Master Data Mentoring'],['Assessment Done',overview.assessed,'user-check','Trainer atau tanggal terisi','metric-green'],['Belum Assessment',overview.pending,'clock','Trainer dan tanggal kosong','metric-gold'],['Aktivitas Periode',overview.activities,'clipboard-check',overview.period.label]])}
+  <div class="grid grid-2 v2-chart-grid">${v2AnalyticsCard('Pencapaian Berdasarkan Grade','Jumlah record mentoring pada periode filter.',overview.byGrade)}${v2AnalyticsCard('Aktivitas Berdasarkan Trainer','Jumlah aktivitas per instruktur.',overview.byInstructor)}${v2AnalyticsCard('Aktivitas Berdasarkan Departemen','Jumlah aktivitas per departemen.',overview.byDepartment)}${v2AnalyticsCard('Aktivitas Berdasarkan Unit/Equipment','Jumlah aktivitas per unit/equipment.',overview.byUnit)}</div>
+  <div class="card section-card"><div class="section-head"><div><h2>Rekapitulasi Mingguan</h2><p>Pilih Week untuk melihat jumlah karyawan, target, dan rincian unit/equipment.</p></div><span class="pill">${esc(v.mentoringMonth)}/${esc(v.mentoringYear)}</span></div><div class="section-body">
+  <div class="v2-week-selector">${weeks.map(w=>`<button type="button" class="v2-week-option ${w.start===v.mentoringWeekStart?'active':''}" data-action="v2-mentoring-select-week" data-week-start="${w.start}"><strong>Week ${w.week}</strong><span>${v2WeekRangeId(w)}</span><b>${fmtNumber(w.total)} Karyawan</b></button>`).join('')}</div>
+  ${focusedWeek?`<div class="v2-week-focus"><div class="v2-week-focus-total"><span>${esc(v2WeekRangeId(focusedWeek))}</span><strong>${fmtNumber(focusedWeek.total)} <small>/ ${target===null||target===undefined?'—':fmtNumber(target)} Target</small></strong><em>${target===null||target===undefined?'Target belum diatur':(target?Math.round(focusedWeek.total/target*100):0)+'% pencapaian target'}</em></div><div class="v2-week-units"><h3>Rincian Unit/Equipment</h3>${unitRows.length?`<div class="v2-unit-breakdown">${unitRows.map(r=>`<div class="v2-unit-line"><span>${esc(r.unit)}</span><strong>${fmtNumber(r.total)}</strong></div>`).join('')}</div>`:'<div class="v2-muted-empty">Belum ada aktivitas mentoring pada Week ini.</div>'}</div></div>`:''}
+  <div class="v2-weekly-chart-card"><div><h3>Grafik Pencapaian Mentoring Bulanan</h3><p>Distribusi jumlah karyawan per Week. Minggu tanpa aktivitas tetap ditampilkan bernilai 0.</p></div>${v2MentoringWeeklyChart(weeks)}</div></div></div>
+  <div class="card section-card"><div class="section-head"><div><h2>Rekap Mentoring</h2><p>Rekap transaksi dan data historis Master Data Mentoring. Data historis tanpa nilai observasi ditampilkan dengan nilai yang belum tersedia.</p></div><span class="pill">${fmtNumber(overview.activityRecords||overview.activities)} Record · ${fmtNumber(overview.activities)} Karyawan</span></div><div class="section-body">${tableCard(overview.recaps||[],[{label:'Tanggal',render:r=>dateLabel(r.TANGGAL)},{label:'ID Badge',key:'ID BADGE'},{label:'Nama',key:'NAMA'},{label:'Unit/Equipment',key:'UNIT/EQUIPMENT'},{label:'Observasi 1',key:'OBSERVASI 1'},{label:'Observasi 2',key:'OBSERVASI 2'},{label:'Nilai',key:'NILAI'},{label:'Grade',render:r=>r.GRADE?statusPill(r.GRADE):'—'},{label:'Instruktur',key:'INSTRUKTUR'}],r=>`<div class="mobile-record"><strong>${esc(r.NAMA)}</strong><div>${dateLabel(r.TANGGAL)} · ${esc(r['ID BADGE'])}</div><div>${esc(r['UNIT/EQUIPMENT']||'Belum Diisi')} · ${esc(r.INSTRUKTUR||'—')}</div><div>Observasi ${esc(r['OBSERVASI 1']??'—')} / ${esc(r['OBSERVASI 2']??'—')} · Nilai ${esc(r.NILAI??'—')} · Grade ${esc(r.GRADE||'—')}</div></div>`,'Belum ada aktivitas mentoring','Periksa filter atau isi TRAINER dan TANGGAL MENTORING pada Master Data Mentoring.')}</div></div>
+  ${overview.undatedMasterRecords?.length?`<div class="card section-card"><div class="section-head"><div><h2>Master Data Mentoring — Tanggal Belum Diisi</h2><p>Data dengan Trainer terisi tetapi Tanggal Mentoring kosong tetap ditampilkan. Data ini belum dihitung pada pencapaian mingguan/bulanan sampai tanggal dilengkapi.</p></div><span class="pill">${fmtNumber(overview.undatedMasterRecords.length)} Karyawan</span></div><div class="section-body">${tableCard(overview.undatedMasterRecords,[{label:'NIK',key:'ID BADGE'},{label:'Nama',key:'NAMA'},{label:'Jabatan',key:'JABATAN'},{label:'Trainer',key:'INSTRUKTUR'},{label:'Unit/Equipment',key:'UNIT/EQUIPMENT'},{label:'Status',render:r=>statusPill('Tanggal Belum Diisi')}],r=>`<div class="mobile-record"><strong>${esc(r.NAMA)}</strong><div>${esc(r['ID BADGE'])} · ${esc(r.JABATAN)}</div><div>${esc(r.INSTRUKTUR)} · ${esc(r['UNIT/EQUIPMENT'])}</div><span class="pill warning">Tanggal Belum Diisi</span></div>`,'Tidak ada data tanpa tanggal','')}</div></div>`:''}
+  <div class="card section-card"><div class="section-head"><div><h2>Target Mentoring</h2><p>Target mingguan dan bulanan dapat diubah sesuai rencana Training Center.</p></div><button class="btn btn-primary btn-small" data-action="v2-open-target-settings"><i data-lucide="sliders-horizontal"></i> Atur Target</button></div><div class="section-body"><div class="grid grid-2"><div class="v2-target-card"><span>Target Mingguan · ${focusedWeek?'Week '+focusedWeek.week:'—'}</span><strong>${target===null||target===undefined?'Belum ditetapkan':fmtNumber(target)}</strong><small>${focusedWeek?focusedWeek.label:'Pilih periode bulan'}</small></div><div class="v2-target-card"><span>Target Bulanan</span><strong>${targets.monthlyTarget===null||targets.monthlyTarget===undefined?'Belum ditetapkan':fmtNumber(targets.monthlyTarget)}</strong><small>${v.mentoringMonth}/${v.mentoringYear}</small></div></div></div></div>`;
+ }else if(v.mentoringTab==='input'){
+  content=`<div class="card section-card"><div class="section-head"><div><h2>Form Input Mentoring</h2><p>Data karyawan berasal dari Master Data Mentoring. Setiap Submit menambah satu record riwayat observasi.</p></div></div><div class="section-body"><form id="mentoringForm"><div class="form-grid"><div class="form-field v2-full"><label class="field-label" for="mentoringSearchEmployee">Nama Karyawan <span class="required">*</span></label><input id="mentoringSearchEmployee" class="field-control" type="search" autocomplete="off" placeholder="Cari NIK atau nama karyawan..."><div id="mentoringEmployeeSuggestions" class="v2-suggestion-list hidden"></div><div id="mentoringSelectedEmployee" class="v2-selected-employee hidden"></div><input type="hidden" name="nik" id="mentoringNik"></div><div class="form-field"><label class="field-label">NIK</label><input class="field-control" id="mentoringNikView" readonly></div><div class="form-field"><label class="field-label">Departemen</label><input class="field-control" id="mentoringDepartmentView" readonly></div><div class="form-field"><label class="field-label">Jabatan</label><input class="field-control" id="mentoringPositionView" readonly></div><div class="form-field"><label class="field-label">Status Mentoring</label><input class="field-control" id="mentoringStatusView" readonly></div>${v2Select('Trainer','trainer',appState.init.options.mentoringTrainers,'','Pilih Trainer',true)}${v2Field('Tanggal Mentoring','date',today(),'date','',true)}<div class="form-field"><label class="field-label" for="unitEquipment">Unit/Equipment <span class="required">*</span></label><input class="field-control" id="unitEquipment" name="unitEquipment" list="mentoringEquipmentOptions" placeholder="Pilih atau ketik unit/equipment" required><datalist id="mentoringEquipmentOptions">${(appState.init.options.mentoringEquipment||[]).map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>${v2Field('Observasi 1 (0–100)','observation1','','number','Masukkan nilai 0–100',true)}${v2Field('Observasi 2 (0–100)','observation2','','number','Masukkan nilai 0–100',true)}</div><div class="v2-grade-preview" id="mentoringGradePreview">Nilai akhir dan Grade dihitung otomatis setelah kedua nilai observasi diisi.</div><div class="form-actions"><button class="btn btn-primary" type="submit"><i data-lucide="save"></i> Submit Mentoring</button></div></form></div></div>`;
+ }else{
+  content=`<div class="card section-card"><div class="section-head"><div><h2>Master List Mentoring</h2><p>Pilih beberapa karyawan untuk menyalin nomor urut, NIK, nama, jabatan, dan nomor telepon.</p></div><span class="pill">${fmtNumber(list.total)} Karyawan</span></div><div class="section-body"><div class="v2-master-filters v2-mentoring-master-filters"><div><label class="field-label" for="mentoringMasterSearch">Cari NIK / Nama</label><input id="mentoringMasterSearch" class="field-control" type="search" placeholder="Cari NIK atau nama..." value="${esc(v.mentoringSearch)}"></div>
+  ${v2Select('Status','mentoringFilterStatus',[{value:'Assesment Done',label:'Assesment Done'},{value:'Not Assesment Available',label:'Not Assesment Available'}],v.mentoringFilters.status||'','Semua Status')}${v2Select('Departemen','mentoringFilterDept',list.facets.departments||[],v.mentoringFilters.department||'','Semua Departemen')}${v2Select('Jabatan','mentoringFilterPosition',list.facets.positions||[],v.mentoringFilters.position||'','Semua Jabatan')}${v2Select('Trainer','mentoringFilterTrainer',appState.init.options.mentoringTrainers,v.mentoringFilters.trainer||'','Semua Trainer')}${v2Select('Masa Kerja','mentoringFilterTenure',list.facets.tenures||[],v.mentoringFilters.tenure||'','Semua Masa Kerja')}${v2Select('Shift','mentoringFilterShift',list.facets.shifts||[],v.mentoringFilters.shift||'','Semua Shift')}
+  <div><label class="field-label" for="mentoringFilterStart">Tanggal Mentoring Mulai</label><input id="mentoringFilterStart" class="field-control" type="date" value="${esc(v.mentoringFilters.startDate||'')}"></div><div><label class="field-label" for="mentoringFilterEnd">Tanggal Mentoring Akhir</label><input id="mentoringFilterEnd" class="field-control" type="date" value="${esc(v.mentoringFilters.endDate||'')}"></div>${v2Select('Urutkan Berdasarkan','mentoringSortBy',[{value:'name',label:'Nama'},{value:'nik',label:'NIK'},{value:'department',label:'Departemen'},{value:'position',label:'Jabatan'},{value:'trainer',label:'Trainer'},{value:'mentoringDate',label:'Tanggal Mentoring'},{value:'status',label:'Status'}],v.mentoringSortBy)}${v2Select('Urutan','mentoringSortDir',[{value:'asc',label:'A–Z / Lama–Baru'},{value:'desc',label:'Z–A / Baru–Lama'}],v.mentoringSortDir)}</div>
+  <div class="v2-selection-toolbar"><label><input type="checkbox" id="mentoringSelectPage"> Pilih semua pada halaman ini</label><span id="mentoringSelectedCount">${v.mentoringSelectedNiks.length} dipilih</span><button class="btn btn-outline btn-small" data-action="v2-mentoring-copy-selected"><i data-lucide="copy"></i> Salin Data Terpilih</button><button class="btn btn-ghost btn-small" data-action="v2-mentoring-clear-selected">Hapus Pilihan</button><button class="btn btn-ghost btn-small" data-action="v2-mentoring-reset-filters">Reset Filter</button></div>
+  ${v2MentoringMasterTable(rows,v.mentoringSelectedNiks)}${pagination(list.total,list.page,list.pageSize,'v2-mentoring-page')}</div></div>`;
+ }
+ v2el('pageContent').innerHTML=v2PageToolbar('Mentoring Karyawan',PAGE_TITLES.v2_mentoring[1])+tabs+content;
+ if(v.mentoringTab==='input')v2BindMentoringForm();
+ v2BindPeriod('mentoringPeriod','mentoringYear','mentoringMonth','mentoringMode','mentoringWeekStart',()=>renderMentoring(),'mentoringStartDate','mentoringEndDate');
+ v2el('mentoringMasterSearch')?.addEventListener('input',v2Debounce(async e=>{const value=e.target.value;await v2RefreshPreservingInput('mentoringMasterSearch',value,x=>{v.mentoringSearch=x;v.mentoringPage=1;},renderMentoring);},250));
+ const fm={mentoringFilterStatus:'status',mentoringFilterDept:'department',mentoringFilterPosition:'position',mentoringFilterTrainer:'trainer',mentoringFilterTenure:'tenure',mentoringFilterShift:'shift',mentoringFilterStart:'startDate',mentoringFilterEnd:'endDate'};
+ Object.entries(fm).forEach(([id,key])=>v2el(id)?.addEventListener('change',async e=>{v.mentoringFilters[key]=e.target.value;v.mentoringPage=1;await renderMentoring();}));
+ v2el('mentoringSortBy')?.addEventListener('change',async e=>{v.mentoringSortBy=e.target.value;v.mentoringPage=1;await renderMentoring();});v2el('mentoringSortDir')?.addEventListener('change',async e=>{v.mentoringSortDir=e.target.value;v.mentoringPage=1;await renderMentoring();});
+ refreshIcons();
+}
+function v2BindMentoringForm(){
+  const search=v2el('mentoringSearchEmployee');if(!search)return;
+  search.addEventListener('input',v2Debounce(async()=>{const q=search.value.trim();const box=v2el('mentoringEmployeeSuggestions');if(q.length<2){box.classList.add('hidden');return;}try{const res=await apiCall('listMentoringMaster',{search:q,page:1,pageSize:12});box.innerHTML=res.rows.map((r,i)=>`<button type="button" class="v2-suggestion" data-mentoring-index="${i}"><strong>${esc(r.name)}</strong><small>${esc(r.nik)} · ${esc(r.department)} · ${esc(r.position)}</small></button>`).join('')||'<div class="v2-suggestion-empty">Karyawan tidak ditemukan.</div>';box.classList.remove('hidden');box.querySelectorAll('[data-mentoring-index]').forEach((b,i)=>b.addEventListener('click',()=>{const r=res.rows[i];v2el('mentoringNik').value=r.nik;v2el('mentoringNikView').value=r.nik;v2el('mentoringDepartmentView').value=r.department;v2el('mentoringPositionView').value=r.position;v2el('mentoringStatusView').value=r.status;v2el('mentoringSearchEmployee').value=r.name;v2el('mentoringSelectedEmployee').textContent=r.name+' · '+r.status;v2el('mentoringSelectedEmployee').classList.remove('hidden');box.classList.add('hidden');}));}catch(err){toast(err.message,'error');}},250));
+  const form=v2el('mentoringForm');form.addEventListener('input',()=>{const a=Number(v2el('observation1').value),b=Number(v2el('observation2').value);const out=v2el('mentoringGradePreview');if(v2el('observation1').value!==''&&v2el('observation2').value!==''){const n=(a+b)/2;const grade=n>=90?'A':n>=80?'B':n>=70?'C':n>=60?'D':'E';out.textContent='Nilai akhir: '+n.toLocaleString('id-ID',{maximumFractionDigits:2})+' · Grade '+grade;}else out.textContent='Nilai akhir dan Grade dihitung otomatis setelah kedua nilai observasi diisi.';});
+  form.addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(form);try{const result=await apiCall('saveMentoring',{nik:fd.get('nik'),trainer:fd.get('trainer'),date:fd.get('date'),observation1:fd.get('observation1'),observation2:fd.get('observation2'),unitEquipment:fd.get('unitEquipment')});toast(result.message);form.reset();v2el('mentoringNikView').value='';v2el('mentoringDepartmentView').value='';v2el('mentoringPositionView').value='';v2el('mentoringStatusView').value='';v2el('mentoringSelectedEmployee').classList.add('hidden');v2el('mentoringGradePreview').textContent='Nilai akhir dan Grade dihitung otomatis setelah kedua nilai observasi diisi.';await renderMentoring();}catch(err){toast(err.message,'error');}});
+}
+
+async function openMentoringDetail(nik){try{const r=await apiCall('getMentoringDetail',nik);const body=`<div class="detail-grid"><div class="detail-item"><label>NIK</label><span>${esc(r.nik)}</span></div><div class="detail-item"><label>Nama</label><span>${esc(r.name)}</span></div><div class="detail-item"><label>Departemen</label><span>${esc(r.department)}</span></div><div class="detail-item"><label>Jabatan</label><span>${esc(r.position)}</span></div><div class="detail-item"><label>DOH</label><span>${dateLabel(r.doh)}</span></div><div class="detail-item"><label>Masa Kerja</label><span>${esc(r.tenure)}</span></div><div class="detail-item"><label>Trainer Terakhir</label><span>${esc(r.trainer||'—')}</span></div><div class="detail-item"><label>Tanggal Mentoring</label><span>${dateLabel(r.mentoringDate)}</span></div><div class="detail-item"><label>Status</label><span>${esc(r.status)}</span></div><div class="detail-item"><label>Shift</label><span>${esc(r.shift)}</span></div><div class="detail-item"><label>Nomor Telepon / WhatsApp</label><span>${r.phone?`<a class="v2-whatsapp-link" href="${v2WaHref(r.phone)}" target="_blank" rel="noopener"><i data-lucide="message-circle"></i>${esc(r.phone)} · Buka WhatsApp</a>`:'—'}</span></div><div class="detail-item"><label>Mentoring Sebelumnya</label><span>${esc(r.previous)}</span></div></div>`;showModal('Detail Mentoring · '+r.name,body,'<button class="btn btn-outline" data-action="close-modal">Tutup</button>');refreshIcons();}catch(err){toast(err.message,'error');}}
+
+async function openMentoringTargetSettings(){
+  const v=appState.v2,settings=await apiCall('getMentoringTargetSettings',Number(v.mentoringYear),Number(v.mentoringMonth));
+  const body=`<div class="notice info"><i data-lucide="info"></i><div>Atur target mingguan dan/atau bulanan sesuai rencana Training Center. Kalender Week mengikuti Senin–Minggu.</div></div><form id="mentoringTargetForm"><div class="form-grid"><div class="form-field"><label class="field-label" for="targetYear">Tahun</label><input class="field-control" id="targetYear" name="year" type="number" min="2000" max="2100" value="${settings.year}" required></div><div class="form-field"><label class="field-label" for="targetMonth">Bulan</label><select class="field-select" id="targetMonth" name="month">${optionsHtml(Array.from({length:12},(_,i)=>({value:String(i+1),label:new Date(2000,i,1).toLocaleDateString('id-ID',{month:'long'})})),String(settings.month))}</select></div><div class="form-field"><label class="field-label" for="targetPeriod">Jenis Target</label><select class="field-select" name="period" id="targetPeriod">${optionsHtml([{value:'WEEKLY',label:'Mingguan'},{value:'MONTHLY',label:'Bulanan'}],'WEEKLY')}</select></div><div class="form-field" id="targetWeekWrap"><label class="field-label" for="targetWeek">Week</label><select class="field-select" id="targetWeek" name="weekStart">${optionsHtml(settings.weeks.map(w=>({value:w.start,label:w.label})),v.mentoringWeekStart||settings.weeks[0]?.start,'Pilih Week')}</select></div><div class="form-field"><label class="field-label" for="targetValue">Target Jumlah Mentoring</label><input class="field-control" id="targetValue" name="target" type="number" min="0" step="1" placeholder="Masukkan target" required></div></div></form>`;
+  showModal('Pengaturan Target Mentoring',body,'<button class="btn btn-outline" data-action="close-modal">Batal</button><button class="btn btn-primary" data-action="v2-save-mentoring-target">Simpan Target</button>');
+  const updateWeeks=()=>{const year=Number(v2el('targetYear').value),month=Number(v2el('targetMonth').value),weeks=v2ClientWeeks_(year,month);const select=v2el('targetWeek'),previous=select.value;select.innerHTML=optionsHtml(weeks.map(w=>({value:w.start,label:w.label})),weeks.some(w=>w.start===previous)?previous:(weeks[0]?.start||''),'Pilih Week');};
+  ['targetYear','targetMonth'].forEach(id=>v2el(id).addEventListener('change',updateWeeks));
+  v2el('targetPeriod').addEventListener('change',e=>v2el('targetWeekWrap').style.display=e.target.value==='WEEKLY'?'block':'none');
+  refreshIcons();
+}
+
+function v2BindPeriod(prefix,yearKey,monthKey,modeKey,weekKey,onChange,startKey,endKey){document.querySelectorAll(`[data-v2-period][data-prefix="${prefix}"]`).forEach(el=>el.addEventListener('change',async e=>{const state=appState.v2,k=e.target.dataset.v2Period;if(k==='year')state[yearKey]=e.target.value;if(k==='month')state[monthKey]=e.target.value;if(k==='mode'){state[modeKey]=e.target.value;if(weekKey)state[weekKey]=state[modeKey]==='weekly'?(v2ClientWeeks_(Number(state[yearKey]),Number(state[monthKey]))[0]?.start||''):'';if(state[modeKey]==='custom'){const first=String(state[yearKey])+'-'+String(state[monthKey]).padStart(2,'0')+'-01';state[startKey]=state[startKey]||first;state[endKey]=state[endKey]||today();}}if((k==='year'||k==='month')&&state[modeKey]==='weekly'&&weekKey)state[weekKey]=v2ClientWeeks_(Number(state[yearKey]),Number(state[monthKey]))[0]?.start||'';if(k==='weekStart'&&weekKey)state[weekKey]=e.target.value;if(k==='startDate'&&startKey)state[startKey]=e.target.value;if(k==='endDate'&&endKey)state[endKey]=e.target.value;if(state[modeKey]==='custom'&&(!state[startKey]||!state[endKey])){toast('Tanggal Mulai dan Tanggal Akhir harus diisi.','error');return;}await onChange();}));}
+function v2SimperPeriodFilter(prefix,state){
+ const years=(appState.init.options.years||[]).map(y=>({value:String(y),label:String(y)}));
+ const months=Array.from({length:12},(_,i)=>({value:String(i+1).padStart(2,'0'),label:new Date(2000,i,1).toLocaleDateString('id-ID',{month:'long'})}));
+ const mode=state.mode||'all',weeks=mode==='weekly'?v2ClientWeeks_(Number(state.year),Number(state.month)):[];
+ let fields='';
+ if(mode==='monthly')fields=`<div><label class="field-label">Tahun</label><select class="field-select" data-v2-simper-period="year">${optionsHtml(years,state.year)}</select></div><div><label class="field-label">Bulan</label><select class="field-select" data-v2-simper-period="month">${optionsHtml(months,state.month)}</select></div>`;
+ if(mode==='weekly')fields=`<div><label class="field-label">Tahun</label><select class="field-select" data-v2-simper-period="year">${optionsHtml(years,state.year)}</select></div><div><label class="field-label">Bulan</label><select class="field-select" data-v2-simper-period="month">${optionsHtml(months,state.month)}</select></div><div><label class="field-label">Minggu</label><select class="field-select" data-v2-simper-period="weekStart">${optionsHtml(weeks.map(w=>({value:w.start,label:w.label})),state.weekStart,'Pilih Minggu')}</select></div>`;
+ if(mode==='yearly')fields=`<div><label class="field-label">Tahun</label><select class="field-select" data-v2-simper-period="year">${optionsHtml(years,state.year)}</select></div>`;
+ if(mode==='custom')fields=`<div><label class="field-label">Tanggal Mulai</label><input class="field-control" type="date" data-v2-simper-period="startDate" value="${esc(state.startDate||'')}"></div><div><label class="field-label">Tanggal Akhir</label><input class="field-control" type="date" data-v2-simper-period="endDate" value="${esc(state.endDate||'')}"></div>`;
+ const hint=mode==='all'?'Seluruh periode tanpa batas tanggal.':mode==='monthly'?'Menampilkan transaksi pada bulan yang dipilih.':mode==='weekly'?'Minggu mengikuti kalender Senin–Minggu.':mode==='yearly'?'Menampilkan seluruh transaksi pada tahun yang dipilih.':'Rentang tanggal bebas; tanggal awal dan akhir boleh berada pada bulan/tahun yang berbeda.';
+ return `<div class="v2-period-filter"><div class="v2-period-title"><i data-lucide="calendar-range"></i><strong>Filter Periode</strong></div><div class="v2-period-grid"><div><label class="field-label">Periode</label><select class="field-select" data-v2-simper-period="mode">${optionsHtml([{value:'all',label:'All Periode'},{value:'monthly',label:'Bulanan'},{value:'weekly',label:'Mingguan'},{value:'yearly',label:'Tahunan'},{value:'custom',label:'Custom Date'}],mode)}</select></div>${fields}</div><div class="v2-period-hint">${hint}</div></div>`;
+}
+function v2SimperPeriodParams(state){
+ const mode=state.mode||'all';
+ if(mode==='all')return {mode:'all'};
+ if(mode==='custom')return {mode:'custom',startDate:state.startDate||'',endDate:state.endDate||''};
+ if(mode==='yearly')return {mode:'yearly',year:Number(state.year)};
+ if(mode==='weekly')return {mode:'weekly',year:Number(state.year),month:Number(state.month),weekStart:state.weekStart||''};
+ return {mode:'monthly',year:Number(state.year),month:Number(state.month)};
+}
+function v2SimperPeriodDateRange(state){
+ const mode=state.mode||'all';
+ if(mode==='all')return {startDate:'',endDate:''};
+ if(mode==='custom')return {startDate:state.startDate||'',endDate:state.endDate||''};
+ if(mode==='yearly')return {startDate:String(state.year)+'-01-01',endDate:String(state.year)+'-12-31'};
+ if(mode==='weekly'){const w=v2ClientWeeks_(Number(state.year),Number(state.month)).find(x=>x.start===state.weekStart);return w?{startDate:w.start,endDate:w.end}:{startDate:'',endDate:''};}
+ return v2PeriodDateRange({year:state.year,month:state.month,mode:'monthly'});
+}
+function v2BindSimperPeriod(onChange){
+ document.querySelectorAll('[data-v2-simper-period]').forEach(el=>el.addEventListener('change',async e=>{
+  const v=appState.v2,k=e.target.dataset.v2SimperPeriod,value=e.target.value;
+  if(k==='mode'){
+   v.simperMode=value;
+   if(value==='weekly')v.simperWeekStart=v2ClientWeeks_(Number(v.simperYear),Number(v.simperMonth))[0]?.start||'';
+   if(value==='custom'){v.simperStartDate=v.simperStartDate||String(v.simperYear)+'-'+String(v.simperMonth).padStart(2,'0')+'-01';v.simperEndDate=v.simperEndDate||today();}
+  }else if(k==='year'){v.simperYear=value;if(v.simperMode==='weekly')v.simperWeekStart=v2ClientWeeks_(Number(v.simperYear),Number(v.simperMonth))[0]?.start||'';}
+  else if(k==='month'){v.simperMonth=value;if(v.simperMode==='weekly')v.simperWeekStart=v2ClientWeeks_(Number(v.simperYear),Number(v.simperMonth))[0]?.start||'';}
+  else if(k==='weekStart')v.simperWeekStart=value;
+  else if(k==='startDate')v.simperStartDate=value;
+  else if(k==='endDate')v.simperEndDate=value;
+  if(v.simperMode==='custom'&&(!v.simperStartDate||!v.simperEndDate)){toast('Tanggal Mulai dan Tanggal Akhir wajib diisi.','error');return;}
+  if(v.simperMode==='custom'&&v.simperStartDate>v.simperEndDate){toast('Tanggal Mulai tidak boleh melebihi Tanggal Akhir.','error');return;}
+  v.simperPage=1;await onChange();
+ }));
+}
+async function v2RefreshPreservingInput(id,value,apply,render){const old=v2el(id);const start=old&&typeof old.selectionStart==='number'?old.selectionStart:String(value||'').length;const end=old&&typeof old.selectionEnd==='number'?old.selectionEnd:start;apply(value);await render();const next=v2el(id);if(next){next.focus();try{next.setSelectionRange(start,end);}catch(e){}}}
+function v2Debounce(fn,wait){let timer;return(...args)=>{clearTimeout(timer);timer=setTimeout(()=>fn(...args),wait);};}
+
+/* -------------------------- Induction / Simulator -------------------------- */
+function v2RenderEntryCards(type,entries){
+  return entries.map((p,i)=>`<div class="v2-entry-card"><div class="v2-entry-head"><strong>Peserta ${i+1}</strong><span class="pill">${p.nik?'Dipilih':'Belum dipilih'}</span></div>${p.nik?`<div class="v2-entry-selected"><strong>${esc(p.name)}</strong><span>${esc(p.nik)} · ${esc(p.department)} · ${esc(p.position)}</span><button type="button" class="text-button" data-action="v2-entry-clear" data-type="${type}" data-index="${i}">Ganti</button></div>`:`<label class="field-label" for="${type}Search${i}">Cari Nama / NIK Karyawan</label><input class="field-control" type="search" id="${type}Search${i}" data-entry-search="${type}" data-index="${i}" placeholder="Ketik minimal 2 karakter nama atau NIK" autocomplete="off"><div class="v2-entry-suggestions hidden" data-entry-suggestions="${type}-${i}"></div>`}<div class="v2-entry-meta"><span>Departemen: ${esc(p.department||'—')}</span><span>Jabatan: ${esc(p.position||'—')}</span>${type==='simulator'?`<span>Status: ${esc(p.status||'—')}</span>`:''}</div></div>`).join('');
+}
+function v2BindEntrySearch(type){document.querySelectorAll(`[data-entry-search="${type}"]`).forEach(input=>input.addEventListener('input',v2Debounce(async e=>{const idx=Number(e.target.dataset.index),q=e.target.value.trim(),box=document.querySelector(`[data-entry-suggestions="${type}-${idx}"]`);if(q.length<2){box.classList.add('hidden');return;}try{const rows=await apiCall('searchEmployees',q);const selected=new Set(appState.v2[type+'Entries'].filter((x,i)=>i!==idx&&x.nik).map(x=>x.nik));const available=rows.filter(x=>!selected.has(x.nik));box.innerHTML=available.map((r,j)=>`<button type="button" class="v2-suggestion" data-action="v2-entry-pick" data-type="${type}" data-index="${idx}" data-nik="${esc(r.nik)}"><strong>${esc(r.name)}</strong><small>${esc(r.nik)} · ${esc(r.department)} · ${esc(r.position)}</small></button>`).join('')||'<div class="v2-suggestion-empty">Karyawan tidak ditemukan atau telah dipilih.</div>';box.classList.remove('hidden');}catch(err){toast(err.message,'error');}},250)));}
+async function v2SelectEntry(type,index,nik){const rows=await apiCall('searchEmployees',nik);const r=rows.find(x=>x.nik===nik);if(!r)return toast('Data karyawan tidak ditemukan.','error');const entry={nik:r.nik,name:r.name,department:r.department,position:r.position,doh:r.doh,tenure:r.tenure,status:r.status};appState.v2[type+'Entries'][index]=entry;v2RenderInputTab(type);}
+function v2ResizeEntries(type,count){const n=Math.max(1,Math.min(100,Math.floor(Number(count)||1)));const currentDate=v2el(type+'Date')?.value||appState.v2[type+'Date']||today();appState.v2[type+'Date']=currentDate;if(type==='induction')appState.v2.inductionTrainer=v2el('inductionTrainer')?.value||appState.v2.inductionTrainer||'';const old=appState.v2[type+'Entries']||[];appState.v2[type+'Count']=n;appState.v2[type+'Entries']=Array.from({length:n},(_,i)=>old[i]||{});v2RenderInputTab(type);}
+function v2RenderInputTab(type){const v=appState.v2,induction=type==='induction',entries=v[type+'Entries'];const title=induction?'Input Manual Induksi':'Input Manual Simulator';const body=`<div class="card section-card"><div class="section-head"><div><h2>${title}</h2><p>${induction?'Masukkan satu atau beberapa karyawan. Duplikasi NIK dan tanggal yang sama akan ditolak.':'Masukkan peserta simulator. Status karyawan diambil otomatis dari MP PT.GPE.'}</p></div></div><div class="section-body"><form id="${type}ManualForm"><div class="v2-form-toolbar"><div class="form-field"><label class="field-label" for="${type}Count">Jumlah Entri</label><input class="field-control" id="${type}Count" type="number" min="1" max="100" value="${v[type+'Count']}"></div><div class="form-field"><label class="field-label" for="${type}Date">${induction?'Tanggal Induksi':'Tanggal Simulator'}</label><input class="field-control" id="${type}Date" type="date" value="${esc(v[type+'Date']||today())}" required></div>${induction?`<div class="form-field"><label class="field-label" for="inductionTrainer">Trainer Induksi</label><select class="field-select" id="inductionTrainer" required>${optionsHtml(appState.init.options.mentoringTrainers,v.inductionTrainer||'','Pilih Trainer')}</select></div>`:''}</div><div class="v2-entry-grid" id="${type}EntryCards">${v2RenderEntryCards(type,entries)}</div><div class="form-actions"><button type="submit" class="btn btn-primary"><i data-lucide="save"></i> Simpan ${induction?'Data Induksi':'Data Simulator'}</button></div></form></div></div>`;
+  const el=v2el('v2EntryTabContent');if(el)el.innerHTML=body;else{v2el('pageContent').innerHTML+=`<div id="v2EntryTabContent">${body}</div>`;}
+  v2el(''+type+'Count').addEventListener('change',e=>v2ResizeEntries(type,e.target.value));v2el(type+'Date').addEventListener('change',e=>{v[type+'Date']=e.target.value;});if(induction)v2el('inductionTrainer').addEventListener('change',e=>{v.inductionTrainer=e.target.value;});v2BindEntrySearch(type);
+  v2el(type+'ManualForm').addEventListener('submit',async e=>{e.preventDefault();const selected=entries.filter(x=>x.nik);if(!selected.length)return toast('Pilih minimal satu karyawan.','error');try{const payload={date:v2el(type+'Date').value,entries:selected.map(x=>({nik:x.nik}))};if(induction)payload.trainer=v2el('inductionTrainer').value;const result=await apiCall(induction?'saveInductionManual':'saveSimulatorManual',payload);toast(result.message,result.rejected?'warning':'success');
+      if(result.rejected&&result.details?.length){const rows=result.details.map((d,i)=>`<div class="v2-reject-row"><strong>${esc(d.nik||('Entri '+(i+1)))}</strong><span>${esc(d.reason)}</span></div>`).join('');showModal('Rincian Data yang Tidak Disimpan',`<div class="notice warning" style="margin-bottom:12px"><i data-lucide="alert-triangle"></i><div>${fmtNumber(result.saved)} data berhasil disimpan dan ${fmtNumber(result.rejected)} data ditolak.</div></div><div class="v2-reject-list">${rows}</div>`,`<button class="btn btn-primary" data-action="close-modal">Mengerti</button>`);}
+      v[type+'Entries']=Array.from({length:v[type+'Count']},()=>({}));if(induction){v.inductionDate=today();v.inductionTrainer='';}else v.simulatorDate=today();await renderInductionOrSimulator(type);}catch(err){toast(err.message,'error');}});
+  refreshIcons();
+}
+
+function v2SelfLinkPanel(type,links){const row=(links||[]).find(x=>x.type===type)||{active:false,url:'',separateDeploymentConfigured:false};const id=type.toLowerCase(),induction=type==='INDUKSI',title=induction?'Assessment Induksi Link & QR':'Self Absensi Link & QR';return `<div class="card section-card v2-link-card"><div class="section-head"><div><h2>${title}</h2><p>Generate link singkat baru akan otomatis menonaktifkan semua link lama pada modul ini.</p></div><span class="pill ${row.active?'success':'warning'}">${row.active?'Link Aktif':'Belum Ada Link'}</span></div><div class="section-body">${row.separateDeploymentConfigured?'':`<div class="notice warning v2-deployment-warning"><i data-lucide="alert-triangle"></i><div><strong>Pastikan deployment Self Absensi menggunakan source Assessment Induksi terbaru.</strong><p>Deployment Admin dan deployment Self Absensi adalah dua deployment berbeda. Setelah memperbarui source, terbitkan <b>New version</b> untuk deployment Self Absensi (bukan hanya Admin), lalu pastikan <b>GTCMS_SELF_ABSENCE_WEBAPP_URL</b> menunjuk ke URL deployment Self Absensi tersebut. Halaman terbaru menampilkan penanda <b>ASSESSMENT INDUKSI · BUILD 25.12.2026 · 04</b>.</p></div></div>`}${row.shortDomainConfigured?'':`<div class="notice info v2-short-domain-note"><i data-lucide="link"></i><div><strong>Link singkat aktif melalui URL Google Apps Script.</strong><p>Untuk menggunakan domain perusahaan seperti <b>https://absen.domain-perusahaan.co.id/kode</b>, konfigurasi <b>GTCMS_SELF_ABSENCE_SHORT_BASE_URL</b> dan Cloudflare Worker. Panduan tersedia di paket revisi.</p></div></div>`}<div class="v2-link-row"><div class="v2-link-field"><label class="field-label">Link Singkat ${type==='INDUKSI'?'Assessment Induksi':'Self Absensi Simulator'}</label><input class="field-control" id="${id}LinkUrl" readonly value="${esc(row.url||'')}" placeholder="Belum ada tautan aktif"></div><button class="btn btn-primary" data-action="v2-generate-link" data-type="${type}"><i data-lucide="link"></i> Generate Link Baru</button></div>${row.active?`<div class="v2-qr-layout"><div><div class="v2-qr-box" id="${id}QrBox"></div><div class="v2-qr-actions"><button class="btn btn-outline btn-small" data-action="v2-download-qr" data-type="${type}" data-format="png">Download QR PNG</button><button class="btn btn-outline btn-small" data-action="v2-download-qr" data-type="${type}" data-format="jpg">Download QR JPG</button><button class="btn btn-outline btn-small" data-action="v2-copy-link" data-type="${type}">Copy Link</button><button class="btn btn-ghost btn-small danger-text" data-action="v2-revoke-link" data-type="${type}">Nonaktifkan Link</button></div></div><div class="v2-qr-help"><strong>Petunjuk penggunaan</strong><p>${induction?'Bagikan tautan atau QR agar karyawan dapat memilih nama, memeriksa identitas, dan mengerjakan soal sesuai jabatan melalui ponsel.':'Bagikan tautan atau QR kepada karyawan untuk membuka Self Absensi Simulator dari ponsel.'}</p><p>Link aktif sampai Admin Trainer membuat link baru atau menonaktifkannya.</p><small>Dibuat: ${dateLabel(row.createdAt)}</small></div></div>`:`<div class="v2-link-empty"><i data-lucide="qr-code"></i><span>${induction?'Belum ada tautan Assessment Induksi aktif.':'Belum ada tautan Self Absensi aktif.'}</span></div>`}</div></div>`;}
+function v2RenderQr(type,url){const id=type.toLowerCase()+'QrBox';const box=v2el(id);if(!box||!url)return;box.innerHTML='';if(typeof QRCode==='undefined'){box.textContent='QR library belum tersedia. Gunakan tautan untuk dibagikan.';return;}new QRCode(box,{text:url,width:170,height:170,colorDark:'#142E4D',colorLight:'#FFFFFF',correctLevel:QRCode.CorrectLevel.M});}
+async function v2CopyText(text){try{await navigator.clipboard.writeText(text);toast('Tautan berhasil disalin.');}catch(err){const temp=document.createElement('textarea');temp.value=text;document.body.appendChild(temp);temp.select();document.execCommand('copy');temp.remove();toast('Tautan berhasil disalin.');}}
+function v2DownloadQr(type,format='png'){
+  const box=v2el(type.toLowerCase()+'QrBox');if(!box)return;
+  const sourceCanvas=box.querySelector('canvas'),sourceImg=box.querySelector('img');
+  const mime=String(format).toLowerCase()==='jpg'?'image/jpeg':'image/png';
+  const ext=mime==='image/jpeg'?'jpg':'png';
+  const download=canvas=>{const a=document.createElement('a');a.href=canvas.toDataURL(mime,mime==='image/jpeg'?0.94:undefined);a.download='GTCMS-SELF-'+type+'.'+ext;a.click();};
+  if(sourceCanvas){
+    if(mime==='image/png'){const a=document.createElement('a');a.href=sourceCanvas.toDataURL('image/png');a.download='GTCMS-SELF-'+type+'.png';a.click();return;}
+    const out=document.createElement('canvas');out.width=sourceCanvas.width;out.height=sourceCanvas.height;const ctx=out.getContext('2d');ctx.fillStyle='#FFFFFF';ctx.fillRect(0,0,out.width,out.height);ctx.drawImage(sourceCanvas,0,0);download(out);return;
+  }
+  if(sourceImg){const img=new Image();img.onload=()=>{const out=document.createElement('canvas');out.width=img.naturalWidth||170;out.height=img.naturalHeight||170;const ctx=out.getContext('2d');ctx.fillStyle='#FFFFFF';ctx.fillRect(0,0,out.width,out.height);ctx.drawImage(img,0,0,out.width,out.height);download(out);};img.onerror=()=>toast('QR tidak dapat diproses.','error');img.src=sourceImg.src;return;}
+  toast('QR belum tersedia.','error');
+}
+async function v2LoadLinks(type){const links=await apiCall('getSelfAttendanceLinks');const row=links.find(x=>x.type===type);if(row?.active)setTimeout(()=>v2RenderQr(type,row.url),50);}
+async function renderInductionOrSimulator(type){if(type==='induction')await renderInduction();else await renderSimulator();}
+
+async function renderInduction(){
+ const v=appState.v2,period=v2PeriodParams({year:v.inductionYear,month:v.inductionMonth,mode:v.inductionMode,weekStart:v.inductionWeekStart,startDate:v.inductionStartDate,endDate:v.inductionEndDate});
+ const masterRange={startDate:v.inductionFilters.startDate||'',endDate:v.inductionFilters.endDate||''};
+ const emptyOverview={total:0,assessmentCount:0,manualCount:0,averageAssessmentScore:0,upcoming:0,allTimeTotal:0,allTimeAssessmentCount:0,allTimeManualCount:0,allTimeAverageAssessmentScore:0,assessmentScoredCount:0,allTimeAssessmentScoredCount:0,byQuestionBank:{},byAssessmentStatus:{},byTrainer:{},byDepartment:{},byPosition:{},byMethod:{},weekly:{},monthly:{},recentRecords:[]};
+ const emptyList={rows:[],total:0,page:1,pageSize:v.inductionPageSize||10,totalPages:1,facets:{departments:[],positions:[],trainers:[],methods:[],bankCodes:[],assessmentStatuses:[]}};
+ const requests=await Promise.allSettled([
+   apiCall('getInductionOverview',period),
+   v.inductionTab==='master'?apiCall('listInductionRecords',{search:v.inductionSearch,page:v.inductionPage,pageSize:v.inductionPageSize||10,...masterRange,...v.inductionFilters}):Promise.resolve(emptyList),
+   v.inductionTab==='overview'?apiCall('getSelfAttendanceLinks'):Promise.resolve([]),
+   v.inductionTab==='overview'?apiCall('getInductionQuestionBankStatus'):Promise.resolve({banks:[],unmappedPositions:[]})
+ ]);
+ const apiErrors=[];
+ const overview=requests[0].status==='fulfilled'?requests[0].value:emptyOverview;
+ if(requests[0].status!=='fulfilled')apiErrors.push('Ringkasan Induksi: '+(requests[0].reason?.message||'tidak dapat dimuat.'));
+ const list=requests[1].status==='fulfilled'?requests[1].value:emptyList;
+ if(requests[1].status!=='fulfilled')apiErrors.push('Master List: '+(requests[1].reason?.message||'tidak dapat dimuat.'));
+ const links=requests[2].status==='fulfilled'?requests[2].value:[];
+ if(requests[2].status!=='fulfilled')apiErrors.push('Self Absensi Link: '+(requests[2].reason?.message||'tidak dapat dimuat.'));
+ const bankStatus=requests[3].status==='fulfilled'?requests[3].value:{banks:[],unmappedPositions:[]};
+ if(requests[3].status!=='fulfilled')apiErrors.push('Bank Soal: '+(requests[3].reason?.message||'tidak dapat dimuat.'));
+ bankStatus.banks=Array.isArray(bankStatus.banks)?bankStatus.banks:[];bankStatus.unmappedPositions=Array.isArray(bankStatus.unmappedPositions)?bankStatus.unmappedPositions:[];
+ v.inductionPage=list.page||1;v.inductionPageSize=list.pageSize||10;
+ const tabs=v2Tabs([{id:'overview',label:'Overview & Link'},{id:'input',label:'Input Manual'},{id:'master',label:'Master List'}],v.inductionTab,'v2-induction-tab');let content='';
+ if(v.inductionTab==='overview'){
+   const allTotal=v2FiniteNumber_(overview.allTimeTotal??overview.total,0);
+   const allAssessments=v2FiniteNumber_(overview.allTimeAssessmentCount??overview.assessmentCount,0);
+   const allManual=v2FiniteNumber_(overview.allTimeManualCount??overview.manualCount,0);
+   const allAverage=v2FiniteNumber_(overview.allTimeAverageAssessmentScore??overview.averageAssessmentScore,0);
+   const allScored=v2FiniteNumber_(overview.allTimeAssessmentScoredCount??overview.assessmentScoredCount,0);
+   const periodScored=v2FiniteNumber_(overview.assessmentScoredCount,0);
+   const recent=(overview.recentRecords||[]).map(r=>{
+     const score=String(r['NILAI ASSESSMENT']??'').trim();const num=score===''?null:Number(score.replace(',','.'));
+     const scoreText=num!==null&&Number.isFinite(num)?num.toFixed(2):(String(r['METODE INPUT']||'').toLowerCase()==='manual'?'Tidak dinilai (Manual)':'Belum dinilai');
+     return `<div class="v2-induction-recent-row"><div class="v2-induction-recent-avatar"><i data-lucide="user-round"></i></div><div class="v2-induction-recent-person"><strong>${esc(r.NAMA||'Nama tidak tersedia')}</strong><span>${esc(r.NIK||'NIK tidak tersedia')} · ${esc(r.JABATAN||'Jabatan tidak tersedia')}</span></div><div class="v2-induction-recent-meta"><strong>${esc(scoreText)}</strong><small>${dateLabel(r['TANGGAL INDUKSI'])}</small></div><button class="btn btn-outline btn-small" data-action="v2-open-induction-certificate" data-nik="${esc(r.NIK||'')}" data-date="${esc(r['TANGGAL INDUKSI']||'')}" title="Preview Sertifikat"><i data-lucide="file-badge"></i><span>Sertifikat</span></button></div>`;
+   }).join('');
+   const errorNotice=apiErrors.length?`<div class="notice warning v2-induction-load-warning"><i data-lucide="alert-triangle"></i><div><strong>Sebagian informasi belum dapat dimuat.</strong><p>${apiErrors.map(esc).join('<br>')}</p><small>Data lain yang berhasil dibaca tetap ditampilkan. Gunakan Perbarui Data untuk mencoba kembali.</small></div></div>`:'';
+   content=`${errorNotice}${v2PeriodFilter('inductionPeriod',{year:v.inductionYear,month:v.inductionMonth,mode:v.inductionMode,weekStart:v.inductionWeekStart,startDate:v.inductionStartDate,endDate:v.inductionEndDate})}
+   <div class="v2-induction-overview-intro"><div><span class="eyebrow">INDUCTION PERFORMANCE</span><h2>Ringkasan Induksi Karyawan</h2><p>Seluruh pencatatan Induksi, hasil assessment, dan kesiapan bank soal.</p></div><div class="v2-induction-period-chip"><i data-lucide="calendar-range"></i><span>Periode grafik: ${esc(overview.period?.label||'Periode terpilih')}</span></div></div>
+   ${v2KpiGrid([['Total Induksi',allTotal,'users','Seluruh record tersimpan'],['Assessment Selesai',allAssessments,'clipboard-check','Self Assessment','metric-green'],['Input Manual',allManual,'clipboard-pen-line','Pencatatan manual','metric-gold'],['Rata-rata Nilai',allScored?allAverage.toFixed(2):'Belum ada nilai','award','Dari nilai assessment valid / 100'],['Plan Berikutnya',Number(overview.upcoming||0),'calendar-clock','Rencana induksi selanjutnya']])}
+   <div class="v2-induction-period-summary"><div><span>Record pada periode terpilih</span><strong>${fmtNumber(overview.total||0)}</strong></div><div><span>Assessment periode ini</span><strong>${fmtNumber(overview.assessmentCount||0)}</strong></div><div><span>Input manual periode ini</span><strong>${fmtNumber(overview.manualCount||0)}</strong></div><div><span>Rata-rata nilai periode</span><strong>${periodScored?v2FiniteNumber_(overview.averageAssessmentScore,0).toFixed(2):'Belum ada nilai'}</strong></div></div>
+   <div class="grid grid-2 v2-chart-grid v2-induction-charts">${v2AnalyticsCard('Distribusi Berdasarkan Jabatan','Jumlah record Induksi sesuai Jabatan Akhir.',overview.byPosition)}${v2AnalyticsCard('Kelompok Bank Soal','Komposisi peserta berdasarkan bank soal.',overview.byQuestionBank)}${v2AnalyticsCard('Distribusi Departemen','Sebaran peserta menurut departemen.',overview.byDepartment)}${v2AnalyticsCard('Metode Pencatatan','Perbandingan Self Assessment dan Input Manual.',overview.byMethod)}${v2AnalyticsCard('Distribusi Trainer','Jumlah peserta yang ditangani setiap Trainer.',overview.byTrainer)}${v2AnalyticsCard('Status Assessment','Komposisi status pengerjaan assessment.',overview.byAssessmentStatus)}${v2AnalyticsCard('Tren Mingguan','Aktivitas induksi per minggu pada periode terpilih.',overview.weekly)}${v2AnalyticsCard('Tren Bulanan','Aktivitas induksi per bulan pada periode terpilih.',overview.monthly)}</div>
+   <div class="grid grid-2 v2-induction-overview-bottom">
+     <div class="card section-card"><div class="section-head"><div><h2>Bank Soal &amp; Pemetaan Jabatan</h2><p>Soal otomatis dipilih berdasarkan Jabatan Akhir dari MP PT.GPE.</p></div><span class="pill ${bankStatus.banks.length?'success':'warning'}">${fmtNumber(bankStatus.banks.length)} Bank</span></div><div class="section-body"><div class="v2-bank-grid">${bankStatus.banks.length?bankStatus.banks.map(b=>`<div class="v2-bank-item"><strong>${esc(b.name)}</strong><span>${fmtNumber(b.questions)} Soal Aktif / ${fmtNumber(b.expectedQuestions)} Acuan</span><small>${esc(b.code)} · ${b.status==='VALID'?'Lengkap':b.status==='ACTIVE_REDUCED'?'Sebagian Dinonaktifkan':b.status==='INCOMPLETE'?'Bank Tidak Lengkap':b.status==='EMPTY'?'Belum Ada Soal':'Perlu Diperbaiki'}</small></div>`).join(''):`<div class="v2-induction-overview-empty"><i data-lucide="book-open-check"></i><strong>Informasi bank soal belum tersedia</strong><span>Periksa tab Bank Soal Induksi dan Pemetaan Soal Induksi.</span></div>`}</div>${bankStatus.banks.some(b=>['INVALID','EMPTY','INCOMPLETE'].includes(b.status))?`<div class="notice danger"><strong>Bank soal perlu diperbaiki</strong><p>${bankStatus.banks.filter(b=>['INVALID','EMPTY','INCOMPLETE'].includes(b.status)).map(b=>esc(b.name)+' ('+esc(b.status)+')').join(', ')}.</p></div>`:''}${bankStatus.unmappedPositions.length?`<div class="notice warning"><strong>Jabatan belum dipetakan (${bankStatus.unmappedPositions.length})</strong><p>${bankStatus.unmappedPositions.map(x=>esc(x.alias)).join(', ')}.</p></div>`:''}</div></div>
+     <div class="card section-card"><div class="section-head"><div><h2>Induksi Terbaru</h2><p>Record terbaru pada seluruh periode.</p></div><button class="btn btn-outline btn-small" data-action="v2-induction-tab" data-tab="master">Buka Master List <i data-lucide="arrow-right"></i></button></div><div class="section-body"><div class="v2-induction-recent-list">${recent||`<div class="v2-induction-overview-empty"><i data-lucide="clipboard-list"></i><strong>Belum ada catatan Induksi</strong><span>Data akan muncul setelah karyawan menyelesaikan assessment atau diinput secara manual.</span></div>`}</div></div></div>
+   </div>${v2SelfLinkPanel('INDUKSI',links)}`;
+ }
+
+ else if(v.inductionTab==='input')content=`<div class="notice info v2-manual-induction-note"><strong>Input Manual Induksi — Jalur pencatatan alternatif</strong><p>Gunakan fitur ini apabila karyawan tidak dapat mengerjakan soal assessment, misalnya karena kendala perangkat atau kondisi operasional. Admin Trainer tetap dapat mencatat kehadiran induksi. Data akan masuk ke Master List dengan Metode Input <b>Manual</b> dan tanpa nilai assessment.</p></div><div id="v2EntryTabContent"></div>`;
+ else {
+   const totalPages=list.totalPages||Math.max(1,Math.ceil(list.total/(list.pageSize||10)));
+   const currentPage=list.page||1,pageSize=list.pageSize||10,total=list.total||0;
+   const rangeStart=total?(currentPage-1)*pageSize+1:0,rangeEnd=Math.min(currentPage*pageSize,total);
+   const pageWindowStart=Math.max(1,Math.min(currentPage-2,totalPages-4));
+   const pageWindowEnd=Math.min(totalPages,pageWindowStart+4);
+   const pageButtons=[];
+   if(pageWindowStart>1)pageButtons.push(`<button class="v2-page-number" data-action="v2-induction-page" data-page="1">1</button><span class="v2-page-ellipsis">…</span>`);
+   for(let pageNo=pageWindowStart;pageNo<=pageWindowEnd;pageNo++)pageButtons.push(`<button class="v2-page-number ${pageNo===currentPage?'active':''}" data-action="v2-induction-page" data-page="${pageNo}" ${pageNo===currentPage?'aria-current="page"':''}>${pageNo}</button>`);
+   if(pageWindowEnd<totalPages)pageButtons.push(`<span class="v2-page-ellipsis">…</span><button class="v2-page-number" data-action="v2-induction-page" data-page="${totalPages}">${totalPages}</button>`);
+   const nav=`<div class="v2-induction-pagination"><div class="v2-induction-pagination-info">Menampilkan <strong>${fmtNumber(rangeStart)}–${fmtNumber(rangeEnd)}</strong> dari <strong>${fmtNumber(total)}</strong> data</div><div class="v2-induction-pagination-controls"><button class="v2-page-arrow" data-action="v2-induction-page" data-page="1" ${currentPage<=1?'disabled':''} aria-label="Halaman pertama"><i data-lucide="chevrons-left"></i></button><button class="v2-page-arrow" data-action="v2-induction-page" data-page="${Math.max(1,currentPage-1)}" ${currentPage<=1?'disabled':''} aria-label="Halaman sebelumnya"><i data-lucide="chevron-left"></i></button>${pageButtons.join('')}<button class="v2-page-arrow" data-action="v2-induction-page" data-page="${Math.min(totalPages,currentPage+1)}" ${currentPage>=totalPages?'disabled':''} aria-label="Halaman berikutnya"><i data-lucide="chevron-right"></i></button><button class="v2-page-arrow" data-action="v2-induction-page" data-page="${totalPages}" ${currentPage>=totalPages?'disabled':''} aria-label="Halaman terakhir"><i data-lucide="chevrons-right"></i></button></div></div>`;
+   const methodLabel=r=>String(r['METODE INPUT']||'—').toLowerCase()==='manual'?'Input Manual':'Self Assessment';
+   const scoreLabel=r=>v2ScoreText_(r['NILAI ASSESSMENT'],r['METODE INPUT']);
+   const masterTable=`<div class="v2-induction-table-wrap"><table class="v2-induction-master-table"><colgroup><col style="width:12%"><col style="width:14%"><col style="width:12%"><col style="width:14%"><col style="width:12%"><col style="width:10%"><col style="width:9%"><col style="width:9%"><col style="width:8%"></colgroup><thead><tr><th>NIK</th><th>NAMA</th><th>DEPARTEMEN</th><th>JABATAN</th><th>TRAINER</th><th>TANGGAL</th><th>NILAI</th><th>METODE</th><th>SERTIFIKAT</th></tr></thead><tbody>${list.rows.length?list.rows.map(r=>`<tr class="v2-induction-clickable-row" data-action="v2-open-induction-certificate" data-nik="${esc(r.NIK||'')}" data-date="${esc(r['TANGGAL INDUKSI']||'')}" tabindex="0" role="button" aria-label="Preview sertifikat induksi ${esc(r.NAMA||r.NIK||'karyawan')}"><td class="mono">${esc(r.NIK||'NIK tidak tersedia')}</td><td class="name-cell">${esc(r.NAMA||'Nama tidak tersedia')}</td><td>${esc(r.DEPARTEMEN||'Tidak tersedia')}</td><td>${esc(r.JABATAN||'Jabatan tidak tersedia')}</td><td>${esc(r.TRAINER||'Tidak tersedia')}</td><td class="date-cell">${dateLabel(r['TANGGAL INDUKSI'])}</td><td class="score-cell">${scoreLabel(r)}</td><td><span class="v2-induction-method ${String(r['METODE INPUT']||'').toLowerCase()==='manual'?'manual':'assessment'}">${methodLabel(r)}</span></td><td><button type="button" class="btn btn-outline btn-small" data-action="v2-open-induction-certificate" data-nik="${esc(r.NIK||'')}" data-date="${esc(r['TANGGAL INDUKSI']||'')}"><i data-lucide="file-badge"></i> Preview</button></td></tr>`).join(''):`<tr><td colspan="9"><div class="v2-induction-empty">Data Tidak Ditemukan</div></td></tr>`}</tbody></table></div>`;
+   const masterCards=list.rows.map(r=>`<article class="v2-induction-mobile-card"><div class="v2-induction-mobile-top"><div class="v2-induction-mobile-person"><strong>${esc(r.NAMA||'Nama tidak tersedia')}</strong><span>${esc(r.NIK||'NIK tidak tersedia')}</span></div><div class="v2-induction-mobile-score"><strong>${scoreLabel(r)}</strong><span>Nilai</span></div></div><div class="v2-induction-mobile-grid"><div><label>Departemen</label><span>${esc(r.DEPARTEMEN||'Tidak tersedia')}</span></div><div><label>Jabatan</label><span>${esc(r.JABATAN||'Jabatan tidak tersedia')}</span></div><div><label>Trainer</label><span>${esc(r.TRAINER||'Tidak tersedia')}</span></div><div><label>Tanggal</label><span>${dateLabel(r['TANGGAL INDUKSI'])}</span></div></div><div class="v2-induction-mobile-bottom"><span class="v2-induction-method ${String(r['METODE INPUT']||'').toLowerCase()==='manual'?'manual':'assessment'}">${methodLabel(r)}</span><button type="button" class="btn btn-primary btn-small" data-action="v2-open-induction-certificate" data-nik="${esc(r.NIK||'')}" data-date="${esc(r['TANGGAL INDUKSI']||'')}"><i data-lucide="file-badge"></i> Preview Sertifikat</button></div></article>`).join('');
+   content=`<div class="card section-card v2-induction-master-card"><div class="section-head"><div><h2>Master List Induksi Karyawan</h2><p>Daftar seluruh peserta dari Assessment Mandiri dan Input Manual.</p></div><span class="pill">${fmtNumber(total)} Record</span></div><div class="section-body"><div class="v2-master-filters v2-module-filters"><div class="v2-filter-search"><label class="field-label" for="inductionMasterSearch">Cari NIK / Nama</label><input id="inductionMasterSearch" class="field-control" type="search" placeholder="Masukkan NIK atau nama karyawan..." value="${esc(v.inductionSearch)}"></div>${v2Select('Departemen','inductionFilterDepartment',list.facets.departments||[],v.inductionFilters.department||'','Semua Departemen')}${v2Select('Jabatan','inductionFilterPosition',list.facets.positions||[],v.inductionFilters.position||'','Semua Jabatan')}${v2Select('Trainer','inductionFilterTrainer',list.facets.trainers||[],v.inductionFilters.trainer||'','Semua Trainer')}${v2Select('Metode','inductionFilterMethod',list.facets.methods||[],v.inductionFilters.method||'','Semua Metode')}<div><label class="field-label" for="inductionDateStart">Tanggal Mulai</label><input id="inductionDateStart" type="date" class="field-control" value="${esc(v.inductionFilters.startDate||'')}"></div><div><label class="field-label" for="inductionDateEnd">Tanggal Akhir</label><input id="inductionDateEnd" type="date" class="field-control" value="${esc(v.inductionFilters.endDate||'')}"></div><div class="v2-filter-actions"><button class="btn btn-outline btn-small" data-action="v2-induction-reset-filters">Reset Filter</button></div></div><div class="v2-induction-list-toolbar"><div><span class="v2-induction-list-label">Data per halaman</span><select id="inductionPageSize" class="field-select v2-induction-page-size">${[5,10,25,50,100].map(n=>`<option value="${n}" ${pageSize===n?'selected':''}>${n} Data</option>`).join('')}</select></div><span class="v2-induction-page-caption">Halaman ${currentPage} dari ${totalPages}</span></div>${masterTable}<div class="v2-induction-mobile-list">${masterCards||`<div class="v2-induction-empty-card">Data Tidak Ditemukan</div>`}</div>${nav}</div></div>`;
+ }
+ v2el('pageContent').innerHTML=v2PageToolbar('Induksi Karyawan','Penginputan manual, assessment mandiri berbasis soal sesuai jabatan, monitoring hasil, serta tautan dan QR.')+tabs+`<div id="v2ModuleContent">${content}</div>`;
+ if(v.inductionTab==='input')v2RenderInputTab('induction');if(v.inductionTab==='overview'){const activeLink=(links||[]).find(x=>x.type==='INDUKSI');if(activeLink?.active&&activeLink.url)setTimeout(()=>v2RenderQr('INDUKSI',activeLink.url),50);}
+ v2el('inductionMasterSearch')?.addEventListener('input',v2Debounce(async e=>{const value=e.target.value;await v2RefreshPreservingInput('inductionMasterSearch',value,x=>{v.inductionSearch=x;v.inductionPage=1;},renderInduction);},250));
+ const fm={inductionFilterDepartment:'department',inductionFilterPosition:'position',inductionFilterTrainer:'trainer',inductionFilterMethod:'method'};Object.entries(fm).forEach(([id,key])=>v2el(id)?.addEventListener('change',async e=>{v.inductionFilters[key]=e.target.value;v.inductionPage=1;await renderInduction();}));
+ v2el('inductionDateStart')?.addEventListener('change',async e=>{v.inductionFilters.startDate=e.target.value;v.inductionPage=1;await renderInduction();});v2el('inductionDateEnd')?.addEventListener('change',async e=>{v.inductionFilters.endDate=e.target.value;v.inductionPage=1;await renderInduction();});
+ v2el('inductionPageSize')?.addEventListener('change',async e=>{v.inductionPageSize=Number(e.target.value)||10;v.inductionPage=1;await renderInduction();});
+ v2BindPeriod('inductionPeriod','inductionYear','inductionMonth','inductionMode','inductionWeekStart',async()=>renderInduction(),'inductionStartDate','inductionEndDate');refreshIcons();
+}
+async function renderSimulator(){
+ const v=appState.v2,period=v2PeriodParams({year:v.simulatorYear,month:v.simulatorMonth,mode:v.simulatorMode,weekStart:v.simulatorWeekStart,startDate:v.simulatorStartDate,endDate:v.simulatorEndDate}),range=v2PeriodDateRange({year:v.simulatorYear,month:v.simulatorMonth,mode:v.simulatorMode,weekStart:v.simulatorWeekStart,startDate:v.simulatorStartDate,endDate:v.simulatorEndDate});
+ const masterRange={startDate:v.simulatorFilters.startDate||'',endDate:v.simulatorFilters.endDate||''};const [overview,list,links]=await Promise.all([apiCall('getSimulatorOverview',period),apiCall('listSimulatorRecords',{search:v.simulatorSearch,page:v.simulatorPage,pageSize:25,...masterRange,...v.simulatorFilters}),apiCall('getSelfAttendanceLinks')]);
+ const tabs=v2Tabs([{id:'overview',label:'Overview & Link'},{id:'input',label:'Input Manual'},{id:'master',label:'Master List'}],v.simulatorTab,'v2-simulator-tab');let content='';
+ if(v.simulatorTab==='overview')content=`${v2PeriodFilter('simulatorPeriod',{year:v.simulatorYear,month:v.simulatorMonth,mode:v.simulatorMode,weekStart:v.simulatorWeekStart,startDate:v.simulatorStartDate,endDate:v.simulatorEndDate})}${v2KpiGrid([['Total Simulator',overview.total,'monitor','Record pada periode'],['Status Aktif',overview.active,'user-check','Mengikuti MP PT.GPE','metric-green'],['Status Non Aktif',overview.inactive,'user-x','Mengikuti MP PT.GPE','metric-gold'],['Plan Berikutnya',overview.upcoming,'calendar-clock','Plan yang belum lewat']])}<div class="grid grid-2 v2-chart-grid">${v2AnalyticsCard('Pencapaian Berdasarkan Jabatan','Jumlah aktivitas simulator per jabatan.',overview.byPosition)}${v2AnalyticsCard('Berdasarkan Departemen','Distribusi aktivitas simulator.',overview.byDepartment)}${v2AnalyticsCard('Metode Input','Manual dan Self Absensi.',overview.byMethod)}${v2AnalyticsCard('Tren Mingguan','Jumlah aktivitas per minggu.',overview.weekly)}${v2AnalyticsCard('Tren Bulanan','Jumlah aktivitas per bulan.',overview.monthly)}</div>${v2SelfLinkPanel('SIMULATOR',links)}`;
+ else if(v.simulatorTab==='input')content=`<div id="v2EntryTabContent"></div>`;
+ else content=`<div class="card section-card"><div class="section-head"><div><h2>Master List Simulator</h2><p>Status mengikuti MP PT.GPE dan bersifat read-only pada modul Simulator.</p></div><span class="pill">${fmtNumber(list.total)} Record</span></div><div class="section-body"><div class="v2-master-filters v2-module-filters"><div class="v2-filter-search"><label class="field-label" for="simulatorMasterSearch">Cari NIK / Nama</label><input id="simulatorMasterSearch" class="field-control" type="search" placeholder="NIK, nama, departemen..." value="${esc(v.simulatorSearch)}"></div>${v2Select('Status','simulatorFilterStatus',[{value:'AKTIF',label:'AKTIF'},{value:'NON AKTIF',label:'NON AKTIF'}],v.simulatorFilters.status||'','Semua Status')}${v2Select('Departemen','simulatorFilterDepartment',list.facets.departments||[],v.simulatorFilters.department||'','Semua Departemen')}${v2Select('Jabatan','simulatorFilterPosition',list.facets.positions||[],v.simulatorFilters.position||'','Semua Jabatan')}${v2Select('Metode Input','simulatorFilterMethod',list.facets.methods||[],v.simulatorFilters.method||'','Semua Metode')}<div><label class="field-label" for="simulatorDateStart">Tanggal Mulai</label><input id="simulatorDateStart" type="date" class="field-control" value="${esc(v.simulatorFilters.startDate||'')}"></div><div><label class="field-label" for="simulatorDateEnd">Tanggal Akhir</label><input id="simulatorDateEnd" type="date" class="field-control" value="${esc(v.simulatorFilters.endDate||'')}"></div><div class="v2-filter-actions"><button class="btn btn-outline btn-small" data-action="v2-simulator-reset-filters">Reset Filter</button></div></div>${tableCard(list.rows,[{label:'No.',key:'NO'},{label:'NIK',key:'NIK'},{label:'Nama',key:'NAMA'},{label:'Departemen',key:'DEPARTEMEN'},{label:'Jabatan',key:'JABATAN'},{label:'Tanggal',render:r=>dateLabel(r['TANGGAL SIMULATOR'])},{label:'Plan Berikutnya',render:r=>dateLabel(r['PLAN BERIKUTNYA'])},{label:'Status',render:r=>statusPill(r.STATUS)},{label:'Foto',render:r=>v2RecordLink(r['FOTO SIMULATOR'],'Lihat Foto')}],r=>`<div class="mobile-record"><strong>${esc(r.NAMA)}</strong><div>${esc(r.NIK)} · ${esc(r.DEPARTEMEN)}</div><div>${esc(r.JABATAN)} · ${dateLabel(r['TANGGAL SIMULATOR'])}</div><div>Plan ${dateLabel(r['PLAN BERIKUTNYA'])} · ${statusPill(r.STATUS)}</div>${v2RecordLink(r['FOTO SIMULATOR'],'Lihat Foto')}</div>`,'Belum ada data simulator','Tambahkan data manual atau bagikan tautan Self Absensi.')}${pagination(list.total,list.page,list.pageSize,'v2-simulator-page')}</div></div>`;
+ v2el('pageContent').innerHTML=v2PageToolbar('Simulator Training',PAGE_TITLES.v2_simulator[1])+tabs+`<div id="v2ModuleContent">${content}</div>`;
+ if(v.simulatorTab==='input')v2RenderInputTab('simulator');if(v.simulatorTab==='overview')v2LoadLinks('SIMULATOR');
+ v2el('simulatorMasterSearch')?.addEventListener('input',v2Debounce(async e=>{const value=e.target.value;await v2RefreshPreservingInput('simulatorMasterSearch',value,x=>{v.simulatorSearch=x;v.simulatorPage=1;},renderSimulator);},250));
+ const fm={simulatorFilterStatus:'status',simulatorFilterDepartment:'department',simulatorFilterPosition:'position',simulatorFilterMethod:'method'};Object.entries(fm).forEach(([id,key])=>v2el(id)?.addEventListener('change',async e=>{v.simulatorFilters[key]=e.target.value;v.simulatorPage=1;await renderSimulator();}));
+ v2el('simulatorDateStart')?.addEventListener('change',async e=>{v.simulatorFilters.startDate=e.target.value;v.simulatorPage=1;await renderSimulator();});v2el('simulatorDateEnd')?.addEventListener('change',async e=>{v.simulatorFilters.endDate=e.target.value;v.simulatorPage=1;await renderSimulator();});
+ v2BindPeriod('simulatorPeriod','simulatorYear','simulatorMonth','simulatorMode','simulatorWeekStart',async()=>renderSimulator(),'simulatorStartDate','simulatorEndDate');refreshIcons();
+}
+
+/* -------------------------- User Permission & Settings --------------------- */
+async function renderUserPermissions(){
+ const v=appState.v2,isAdmin=String(appState.init?.profile?.role||'')==='Admin Trainer';
+ if(!isAdmin){v2el('pageContent').innerHTML=v2PageToolbar('User Permission & Settings','Pengaturan ini hanya dapat dibuka oleh Admin Trainer.')+'<div class="notice warning">Akses pengaturan pengguna dibatasi untuk Admin Trainer.</div>';return;}
+ const data=await apiCall('getUserPermissionSettings');v.permissionSettings=data;
+ const tabs=v2Tabs([{id:'accounts',label:'Manajemen Akun'},{id:'roles',label:'Role & Hak Akses'}],v.permissionsTab,'v2-permission-tab');
+ let content='';
+ if(v.permissionsTab==='accounts'){
+  const active=(data.accounts||[]).filter(x=>x.active).length,inactive=(data.accounts||[]).length-active;
+  content=`<div class="v2-permission-stats">${v2KpiGrid([['Total Akun',data.accounts.length,'users','Akun terdaftar'],['Aktif',active,'user-check','Dapat Login'],['Nonaktif',inactive,'user-x','Akses Login dinonaktifkan']])}</div>
+   <div class="card section-card"><div class="section-head"><div><h2>Daftar Pengguna G-TCMS</h2><p>Kelola identitas, Role, Jobsite, status akun, dan reset password awal.</p></div><button class="btn btn-primary btn-small" data-action="v2-add-user-account"><i data-lucide="user-plus"></i> Tambah Akun</button></div><div class="section-body">${tableCard(data.accounts,[{label:'Nama Pengguna',render:r=>`<strong>${esc(r.username)}</strong><div class="cell-muted">${esc(r.nik)}</div>`},{label:'Departemen / Section',key:'section'},{label:'Jabatan',key:'position'},{label:'Role',key:'role'},{label:'Jobsite',key:'jobsite'},{label:'Status',render:r=>statusPill(r.active?'AKTIF':'NON AKTIF')},{label:'Login Terakhir',render:r=>esc(r.lastLogin||'Belum pernah')},{label:'Aksi',render:r=>r.isGuestSystem?'<span class="cell-muted">Akun Sistem</span>':`<button class="btn btn-outline btn-small" data-action="v2-edit-user-account" data-user-id="${esc(r.userId)}">Kelola</button>`}],r=>`<div class="mobile-record"><strong>${esc(r.username)}</strong><div>${esc(r.nik)} · ${esc(r.role)}</div><div>${esc(r.section)} · ${esc(r.position)}</div><div>Jobsite: ${esc(r.jobsite)} · ${statusPill(r.active?'AKTIF':'NON AKTIF')}</div><small>Login terakhir: ${esc(r.lastLogin||'Belum pernah')}</small>${r.isGuestSystem?'<small>Akun sistem. Hak akses diatur melalui Role Guest.</small>':`<button class="btn btn-outline btn-small" data-action="v2-edit-user-account" data-user-id="${esc(r.userId)}">Kelola Akun</button>`}</div>`,'Belum ada akun','Tambahkan akun pengguna untuk memberikan akses ke G-TCMS.')}</div></div>
+   <div class="notice info"><i data-lucide="key-round"></i><div>Password awal akun baru adalah NIK dan pengguna wajib menggantinya pada Login pertama. Untuk akun yang lupa password, gunakan Reset Password; sistem akan mengatur ulang password awal menjadi NIK.</div></div>`;
+ }else{
+  const role=v.permissionRole||'Supervisor Trainer',selected=(data.permissions||[]).find(x=>x.role===role)||data.permissions[0],adminRole=role==='Admin Trainer';
+  content=`<div class="card section-card"><div class="section-head"><div><h2>Matriks Hak Akses Berdasarkan Role</h2><p>Atur izin Lihat, Tambah, Edit, Hapus, dan Konfigurasi pada setiap menu.</p></div><span class="pill ${adminRole?'success':'info'}">${esc(role)}</span></div><div class="section-body"><div class="v2-role-toolbar"><div><label class="field-label" for="permissionRoleSelect">Pilih Role</label><select id="permissionRoleSelect" class="field-select">${optionsHtml(data.roles.map(x=>({value:x,label:x})),role)}</select></div><div class="notice ${adminRole?'info':'warning'}"><i data-lucide="shield-check"></i><span>${adminRole?'Admin Trainer selalu memiliki seluruh hak akses dan tidak dapat dikurangi.':'Perubahan berlaku bagi seluruh akun dengan Role ini setelah disimpan.'}</span></div></div>
+   <div class="v2-permission-matrix-wrap"><table class="data-table v2-permission-matrix"><thead><tr><th>Menu / Modul</th><th>Lihat</th><th>Tambah</th><th>Edit</th><th>Hapus</th><th>Konfigurasi</th></tr></thead><tbody>${(selected?.modules||[]).map(m=>`<tr><td><strong>${esc(m.label)}</strong><small>${esc(m.group)}</small></td>${['view','create','edit','delete','configure'].map(k=>`<td><input type="checkbox" data-permission-module="${esc(m.id)}" data-permission-action="${k}" ${m[k]?'checked':''} ${adminRole?'disabled':''} ${k!=='view'&&!m.view?'disabled':''} aria-label="${esc(k)} ${esc(m.label)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+   ${adminRole?'':'<div class="form-actions"><button class="btn btn-primary" data-action="v2-save-role-permissions"><i data-lucide="save"></i> Simpan Hak Akses</button></div>'}</div></div>
+   <div class="notice info"><i data-lucide="info"></i><div>Menu yang tidak diberi izin Lihat tidak akan ditampilkan di Sidebar. Izin Tambah/Edit/Hapus/Konfigurasi baru berlaku apabila izin Lihat juga aktif. Akses API tetap diperiksa di sisi server.</div></div>`;
+ }
+ v2el('pageContent').innerHTML=v2PageToolbar('User Permission & Settings','Pengaturan akun, role, dan hak akses aplikasi G-TCMS.')+tabs+`<div id="v2ModuleContent">${content}</div>`;
+ v2el('permissionRoleSelect')?.addEventListener('change',async e=>{v.permissionRole=e.target.value;await renderUserPermissions();});
+ refreshIcons();
+}
+function openUserAccountModal(userId){
+ const data=appState.v2.permissionSettings||{},row=(data.accounts||[]).find(x=>x.userId===userId)||null,isEdit=!!row;
+ const field=(label,name,value='',type='text',required=false)=>`<div class="form-field"><label class="field-label" for="account_${name}">${label}${required?' <span class="required">*</span>':''}</label><input class="field-control" id="account_${name}" name="${name}" type="${type}" value="${esc(value??'')}" ${required?'required':''}></div>`;
+ const roles=(data.roles||['Admin Trainer','Supervisor Trainer','Foreman Trainer','Guest']).map(x=>({value:x,label:x}));
+ const select=(label,name,options,value,required=true)=>`<div class="form-field"><label class="field-label" for="account_${name}">${label}</label><select class="field-select" id="account_${name}" name="${name}" ${required?'required':''}>${optionsHtml(options,value)}</select></div>`;
+ const body=`<form id="userAccountForm"><div class="notice info"><i data-lucide="user-round-cog"></i><div>${isEdit?'Perbarui data akun dan hak akses pengguna.':'Buat akun Login G-TCMS baru. Password awal menggunakan NIK dan wajib diganti saat Login pertama.'}</div></div><div class="form-grid">${field('Nama Pengguna','username',row?.username||'','text',true)}${field('NIK','nik',row?.nik||'','text',true)}${field('Section / Departemen','section',row?.section||'')}${field('Jabatan','position',row?.position||'')}${select('Role','role',roles,row?.role||'Guest')}${select('Jobsite','jobsite',(appState.init.options.jobsites||[]).map(x=>({value:x,label:x})),row?.jobsite||'GAM')}</div><div class="v2-account-controls"><label><input type="checkbox" name="active" ${row?.active!==false?'checked':''}> Akun Aktif (diizinkan Login)</label>${isEdit?'<label><input type="checkbox" name="resetPassword"> Reset password awal menjadi NIK dan wajib diganti saat Login berikutnya</label>':''}</div></form>`;
+ showModal(isEdit?'Edit Akun Pengguna':'Tambah Akun Pengguna',body,`<button class="btn btn-outline" data-action="close-modal">Batal</button><button class="btn btn-primary" data-action="v2-save-user-account" data-user-id="${esc(row?.userId||'')}">Simpan Akun</button>`);refreshIcons();
+}
+
+/* -------------------------- SIMPER LV & BUS UI ---------------------------- */
+function v2DepartmentChoices(){return (appState.init.options.simperDepartments||[]).map(d=>({value:d.name,label:d.name+' ('+d.code+')'}));}
+function v2StatusOptions(){return [{value:'Menunggu Tes Teori 1',label:'Menunggu Tes Teori 1'},{value:'Menunggu Tes Teori 2',label:'Menunggu Tes Teori 2'},{value:'Menunggu Tes Praktik 1',label:'Menunggu Tes Praktik 1'},{value:'Menunggu Tes Praktik 2',label:'Menunggu Tes Praktik 2'},{value:'Menunggu Tes Praktik 3',label:'Menunggu Tes Praktik 3'},{value:'Menunggu Penutupan',label:'Menunggu Penutupan'},{value:'Close',label:'Close'},{value:'Tidak Memenuhi Persyaratan',label:'Tidak Memenuhi Persyaratan'}];}
+function v2RenderRatioTable(rows){
+ const isAdmin=String(appState.init?.profile?.role||'')==='Admin Trainer';
+ return tableCard(rows,[
+  {label:'Departemen',width:30,key:'department'},
+  {label:'Max MP',width:14,align:'center',render:r=>r.department==='TOTAL'?fmtNumber(r.maxMp):(isAdmin?`<input class="field-control v2-ratio-input" type="number" min="0" step="1" value="${esc(r.maxMp)}" data-ratio-max="${esc(r.department)}" aria-label="Max MP ${esc(r.department)}">`:fmtNumber(r.maxMp))},
+  {label:'Actual MP',width:14,align:'center',render:r=>fmtNumber(r.actualMp)},
+  {label:'Sisa Kuota',width:14,align:'center',render:r=>esc(r.quota)},
+  {label:'Keterangan',width:16,render:r=>statusPill(r.remarks)},
+  ...(isAdmin?[{label:'Simpan',width:12,align:'center',render:r=>r.department==='TOTAL'?'—':`<button class="btn btn-outline btn-small" data-action="v2-save-quota-max" data-department="${esc(r.department)}">Simpan</button>`}]:[])
+ ],r=>`<div class="mobile-record"><strong>${esc(r.department)}</strong><div class="v2-ratio-mobile-row"><label>Max MP</label>${r.department==='TOTAL'?fmtNumber(r.maxMp):(isAdmin?`<input class="field-control v2-ratio-input" type="number" min="0" step="1" value="${esc(r.maxMp)}" data-ratio-max="${esc(r.department)}">`:fmtNumber(r.maxMp))}</div><div>Actual MP: ${fmtNumber(r.actualMp)}</div><div>Sisa Kuota: ${esc(r.quota)} · ${statusPill(r.remarks)}</div>${isAdmin&&r.department!=='TOTAL'?`<button class="btn btn-outline btn-small" data-action="v2-save-quota-max" data-department="${esc(r.department)}">Simpan Max MP</button>`:''}</div>`,'Belum ada data kuota','Daftar Max MP per departemen belum tersedia.');
+}
+
+
+async function renderSimperRegistration(){
+ const v=appState.v2,params={search:v.simperRegSearch,page:v.simperRegPage,pageSize:25,...v.simperRegFilters};
+ const data=await apiCall('listSimperRegistrations',params),rows=data.rows||[];v.simperRegistrationRows=rows;v.simperProcessRows=rows;
+ const permit=`<div class="form-field v2-permit-field"><label class="field-label">ID Mine Permit (Karyawan Internal)</label><div class="v2-mine-permit"><span>GPE</span><input id="permitPart1" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="XXXX" disabled aria-label="Empat digit pertama"><b>-</b><input id="permitPart2" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="XXXX" disabled aria-label="Empat digit kedua"></div><input type="hidden" name="minePermit" id="minePermit"><small class="field-help" id="permitHelp">Pilih karyawan yang ditemukan pada MP PT.GPE untuk mengaktifkan Mine Permit.</small></div>`;
+ const filters=`<div class="v2-simper-column-filters"><div><label class="field-label">ID Pendaftar</label><input id="filterRegId" class="field-control" value="${esc(v.simperRegFilters.idPendaftar||'')}" placeholder="ADDLV- / ADDBUS-"></div><div><label class="field-label">Nama</label><input id="filterRegNama" class="field-control" value="${esc(v.simperRegFilters.nama||'')}" placeholder="Nama"></div><div><label class="field-label">NIK</label><input id="filterRegNik" class="field-control" value="${esc(v.simperRegFilters.nik||'')}" placeholder="NIK"></div><div><label class="field-label">Mine Permit</label><input id="filterRegMinePermit" class="field-control" value="${esc(v.simperRegFilters.minePermit||'')}" placeholder="GPE-XXXX-XXXX"></div><div><label class="field-label">Department</label><select id="filterRegDepartment" class="field-select">${optionsHtml(v2DepartmentChoices(),v.simperRegFilters.department||'','Semua Department')}</select></div><div><label class="field-label">Unit</label><select id="filterRegUnit" class="field-select">${optionsHtml([{value:'LV',label:'LV'},{value:'BUS',label:'BUS'}],v.simperRegFilters.unit||'','Semua Unit')}</select></div><div><label class="field-label">Status</label><select id="filterRegStatus" class="field-select">${optionsHtml(v2StatusOptions().concat([{value:'Close',label:'Close'}]),v.simperRegFilters.status||'','Semua Status')}</select></div><div><label class="field-label">Tanggal Mulai</label><input id="filterRegStart" type="date" class="field-control" value="${esc(v.simperRegFilters.startDate||'')}"></div><div><label class="field-label">Tanggal Akhir</label><input id="filterRegEnd" type="date" class="field-control" value="${esc(v.simperRegFilters.endDate||'')}"></div><div class="v2-filter-actions"><button class="btn btn-outline btn-small" data-action="v2-simper-reg-reset">Reset Semua Filter</button></div></div>`;
+ const body=`<div class="card section-card"><div class="section-head"><div><h2>Form Pendaftaran SIMPER</h2><p>Karyawan internal dipilih dari MP PT.GPE. Mine Permit aktif hanya untuk karyawan internal yang ditemukan.</p></div></div><div class="section-body"><form id="simperRegistrationForm"><div class="form-grid">${v2Select('Unit SIMPER','unit',appState.init.options.simperUnits,'LV','Pilih Unit',true)}${permit}<div class="form-field v2-full"><label class="field-label" for="simperEmployeeSearch">Cari Karyawan Internal (Opsional)</label><input class="field-control" id="simperEmployeeSearch" type="search" placeholder="Cari NIK atau nama dari MP PT.GPE..."><div id="simperEmployeeSuggestions" class="v2-suggestion-list hidden"></div><input type="hidden" name="nik" id="simperSelectedNik"><div class="field-help">Jika tidak ditemukan pada MP PT.GPE, isi nama dan jabatan eksternal secara manual. Mine Permit tidak dapat diisi; NIK dibuat otomatis.</div></div>${v2Field('Nama Pendaftar','name','','text','Nama lengkap pendaftar',true)}${v2Field('Jabatan','position','','text','Jabatan pendaftar',true)}${v2Select('Department Utama','department',v2DepartmentChoices(),'','Pilih Department',true)}${v2Field('Tanggal Pengajuan','requestDate',today(),'date','',true)}</div><div class="v2-selected-employee hidden" id="simperSelectedEmployee"></div><div class="form-actions"><button type="submit" class="btn btn-primary"><i data-lucide="file-plus-2"></i> Simpan Pendaftaran</button></div></form></div></div>
+ <div class="card section-card"><div class="section-head"><div><h2>Daftar Pendaftaran SIMPER</h2><p>Filter setiap kolom. Tombol Kelola membuka penjadwalan dan pembaruan hasil proses oleh Admin Trainer.</p></div><span class="pill">${fmtNumber(data.total)} Pendaftar</span></div><div class="section-body">${filters}${tableCard(rows,[{label:'ID Pendaftar',key:'ID PENDAFTAR'},{label:'Nama',key:'NAMA'},{label:'NIK',key:'NIK'},{label:'Mine Permit',key:'ID MINE PERMIT'},{label:'Unit',render:r=>statusPill(r.UNIT)},{label:'Department',key:'DEPARTEMENT'},{label:'Tgl Pengajuan',render:r=>dateLabel(r['TGL PENGAJUAN'])},{label:'Status',render:r=>statusPill(r.STATUS)},{label:'Kelola',render:r=>`<button class="btn btn-outline btn-small" data-action="v2-open-simper-process" data-id="${esc(r['ID PENDAFTAR'])}">Lihat / Update Proses</button>`}],r=>`<div class="mobile-record"><strong>${esc(r.NAMA)}</strong><div>${esc(r['ID PENDAFTAR'])} · ${esc(r.NIK)}</div><div>${esc(r['ID MINE PERMIT']||'Mine Permit tidak tersedia')} · ${esc(r.UNIT)}</div><div>${esc(r.DEPARTEMENT)} · ${dateLabel(r['TGL PENGAJUAN'])}</div>${statusPill(r.STATUS)}<button class="btn btn-outline btn-small" data-action="v2-open-simper-process" data-id="${esc(r['ID PENDAFTAR'])}">Lihat / Update Proses</button></div>`,'Belum ada pendaftaran SIMPER','Pendaftaran LV dan BUS akan muncul di sini.')}${pagination(data.total,data.page,data.pageSize,'v2-simper-registration-page')}</div></div>`;
+ v2el('pageContent').innerHTML=v2PageToolbar('Pendaftaran Simper LV dan BUS',PAGE_TITLES.v2_simper_lvb[1])+body;v2BindSimperRegistrationForm();
+ const textMap={filterRegId:'idPendaftar',filterRegNama:'nama',filterRegNik:'nik',filterRegMinePermit:'minePermit'};Object.entries(textMap).forEach(([id,key])=>v2el(id)?.addEventListener('input',v2Debounce(async e=>{const value=e.target.value;await v2RefreshPreservingInput(id,value,x=>{v.simperRegFilters[key]=x;v.simperRegPage=1;},renderSimperRegistration);},350)));
+ const selectMap={filterRegDepartment:'department',filterRegUnit:'unit',filterRegStatus:'status'};Object.entries(selectMap).forEach(([id,key])=>v2el(id)?.addEventListener('change',async e=>{v.simperRegFilters[key]=e.target.value;v.simperRegPage=1;await renderSimperRegistration();}));
+ v2el('filterRegStart')?.addEventListener('change',async e=>{v.simperRegFilters.startDate=e.target.value;v.simperRegPage=1;await renderSimperRegistration();});v2el('filterRegEnd')?.addEventListener('change',async e=>{v.simperRegFilters.endDate=e.target.value;v.simperRegPage=1;await renderSimperRegistration();});refreshIcons();
+}
+function v2BindSimperRegistrationForm(){
+ const form=v2el('simperRegistrationForm');if(!form)return;const p1=v2el('permitPart1'),p2=v2el('permitPart2'),hidden=v2el('minePermit');
+ const updatePermit=()=>{hidden.value=(appState.v2.simperSelectedEmployee&&/^\d{4}$/.test(p1.value)&&/^\d{4}$/.test(p2.value))?`GPE-${p1.value}-${p2.value}`:'';};
+ [p1,p2].forEach(el=>el.addEventListener('input',()=>{el.value=el.value.replace(/\D/g,'').slice(0,4);updatePermit();}));
+ v2el('simperEmployeeSearch').addEventListener('input',v2Debounce(async()=>{const q=v2el('simperEmployeeSearch').value.trim(),v=appState.v2;v.simperSelectedEmployee=null;v2el('simperSelectedNik').value='';v2el('name').value='';v2el('position').value='';p1.value='';p2.value='';p1.disabled=true;p2.disabled=true;hidden.value='';v2el('permitHelp').textContent='Pilih karyawan yang ditemukan pada MP PT.GPE untuk mengaktifkan Mine Permit.';v2el('simperSelectedEmployee').classList.add('hidden');if(q.length<2){v2el('simperEmployeeSuggestions').classList.add('hidden');return;}try{const list=await apiCall('searchSimperEmployees',q);v.simperEmployeeOptions=list;const box=v2el('simperEmployeeSuggestions');box.innerHTML=list.map((r,i)=>`<button type="button" class="v2-suggestion" data-action="v2-pick-simper-employee" data-index="${i}"><strong>${esc(r.name)}</strong><small>${esc(r.nik)} · ${esc(r.department)} · ${esc(r.position)}</small></button>`).join('')||'<div class="v2-suggestion-empty">Karyawan tidak ditemukan. Isi sebagai pendaftar eksternal.</div>';box.classList.remove('hidden');}catch(err){toast(err.message,'error');}},250));
+ form.addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(form),v=appState.v2;if(v.simperSelectedEmployee){updatePermit();if(!/^GPE-\d{4}-\d{4}$/.test(hidden.value))return toast('ID Mine Permit harus berisi dua kelompok empat digit.','error');}else hidden.value='';const payload={unit:fd.get('unit'),minePermit:hidden.value,nik:fd.get('nik'),name:fd.get('name'),position:fd.get('position'),department:fd.get('department'),requestDate:fd.get('requestDate')};try{const r=await apiCall('saveSimperRegistration',payload);toast(r.message);v.simperRegFilters={};v.simperRegSearch='';v.simperRegPage=1;v.simperSelectedEmployee=null;await renderSimperRegistration();}catch(err){toast(err.message,'error');}});
+}
+function v2PickSimperEmployee(index){
+ const r=appState.v2.simperEmployeeOptions?.[Number(index)];if(!r)return;const v=appState.v2;v.simperSelectedEmployee=r;v2el('simperSelectedNik').value=r.nik;v2el('simperEmployeeSearch').value=r.name;v2el('name').value=r.name;v2el('position').value=r.position||'';
+ v2el('permitPart1').disabled=false;v2el('permitPart2').disabled=false;v2el('permitHelp').textContent='Isi masing-masing empat digit angka setelah prefix GPE-.';
+ v2el('simperSelectedEmployee').innerHTML=`<strong>${esc(r.name)}</strong><span>${esc(r.nik)} · ${esc(r.department)} · ${esc(r.position)}</span><button type="button" class="text-button" data-action="v2-clear-simper-employee">Ganti / Hapus Pilihan</button>`;v2el('simperSelectedEmployee').classList.remove('hidden');v2el('simperEmployeeSuggestions').classList.add('hidden');
+ const dept=v2el('department'),found=Array.from(dept.options).find(o=>o.value.toUpperCase()===String(r.department||'').toUpperCase());if(found)dept.value=found.value;else{dept.value='';toast('Department pada MP PT.GPE belum memiliki mapping. Pilih Department utama secara manual.','warning');}
+}
+
+async function renderSimperMonitoring(){
+ const v=appState.v2,period=v2SimperPeriodParams(v),range=v2SimperPeriodDateRange(v),tab=v.simperTab;
+ const [overview,processRows,holders,reminder]=await Promise.all([
+  tab==='overview'?apiCall('getSimperOverview',period):Promise.resolve({kpis:{},quotaLv:[]}),
+  tab==='process'?apiCall('listSimperRegistrations',{search:v.simperSearch,unit:v.simperProcessUnit||'ALL',status:v.simperStatus,startDate:range.startDate,endDate:range.endDate,page:v.simperPage,pageSize:25}):Promise.resolve({rows:[],total:0,page:1,pageSize:25}),
+  tab==='holders'?apiCall('listSimperHolders',v.simperUnit,{search:v.simperHolderSearch||'',status:v.simperHolderStatus||'',page:v.simperHolderPage||1,pageSize:25}):Promise.resolve({rows:[],total:0,page:1,pageSize:25}),
+  tab==='process'?apiCall('getSimperReminderStatus'):Promise.resolve({active:false,timezone:'Asia/Jakarta',recipientCount:0,ownerEmail:'',lastSent:'',ownedByCurrentUser:false})
+ ]);
+ v.simperProcessRows=processRows.rows||[];v.simperHolderRows=holders.rows||[];v.simperRatioRows=overview.quotaLv||[];
+ const tabs=v2Tabs([{id:'overview',label:'Overview & Rekap'},{id:'process',label:'Monitoring Proses'},{id:'holders',label:'Master List Pemegang'}],v.simperTab,'v2-simper-tab');
+ let content='';
+ if(v.simperTab==='overview'){
+  const k=overview.kpis;
+  content=`${v2SimperPeriodFilter('simperPeriod',v)}
+   ${v2KpiGrid([['Total Pendaftar',k.total,'users','LV dan BUS'],['Pendaftar LV',k.lv,'car-front','Unit LV'],['Pendaftar BUS',k.bus,'bus','Unit BUS'],['Proses Berjalan',k.inProgress,'clock','Belum ditutup'],['Lulus Tes Teori',k.theoryPass,'book-check','Hasil teori'],['Lulus Tes Praktik',k.practicalPass,'clipboard-check','Hasil praktik'],['Pemegang SIMPER LV',k.holdersLv,'badge-check','Pemegang tercatat'],['Pemegang SIMPER BUS',k.holdersBus,'bus-front','Pemegang tercatat'],['Retest',k.retest,'refresh-cw','Jadwal / proses retest']])}
+   <div class="grid grid-2 v2-chart-grid">${v2AnalyticsCard('Pendaftaran Berdasarkan Unit','Distribusi pendaftar berdasarkan unit SIMPER.',overview.byUnit)}${v2AnalyticsCard('Status Proses','Distribusi status proses SIMPER.',overview.byStatus)}${v2AnalyticsCard('Hasil Tes Teori Terakhir','Hasil teori berdasarkan tahapan terakhir peserta.',overview.theoryResult)}${v2AnalyticsCard('Hasil Tes Praktik Terakhir','Hasil praktik berdasarkan tahapan terakhir peserta.',overview.practicalResult)}${v2AnalyticsCard('Tren Pendaftaran Harian','Jumlah pendaftaran per tanggal.',overview.trendDaily)}${v2AnalyticsCard('Tren Pendaftaran Mingguan','Jumlah pendaftaran per minggu kalender.',overview.trendWeekly)}${v2AnalyticsCard('Tren Pendaftaran Bulanan','Jumlah pendaftaran per bulan.',overview.trendMonthly)}</div>
+   <div class="card section-card"><div class="section-head"><div><h2>Actual MP vs Max MP SIMPER LV per Departemen</h2><p>Actual MP dihitung dari NIK unik pemegang SIMPER LV berstatus AKTIF. Perubahan data pemegang langsung memperbarui sisa kuota.</p></div><span class="pill">All Department</span></div><div class="section-body">${v2RenderRatioTable(overview.quotaLv||[])}</div></div>`;
+ }else if(v.simperTab==='process'){
+  content=`<div class="card section-card v2-reminder-card"><div class="section-head"><div><h2><i data-lucide="bell-ring"></i> Reminder Jadwal SIMPER</h2><p>Email otomatis sekitar pukul 06.00 Asia/Jakarta pada H-7, H-3, H-1, Hari H, serta jadwal terlewat yang belum memiliki hasil.</p></div><span class="pill ${reminder.active?'success':'warning'}">${reminder.active?'Aktif':'Belum Aktif'}</span></div><div class="section-body"><div class="v2-reminder-meta"><span>Zona waktu: ${esc(reminder.timezone)}</span><span>Tujuan: ${fmtNumber(reminder.recipientCount)} email Admin Trainer</span><span>Pengelola: ${esc(reminder.ownerEmail||'Belum ditetapkan')}</span><span>Terakhir terkirim: ${esc(reminder.lastSent||'Belum pernah')}</span></div><div class="v2-reminder-actions"><button class="btn btn-primary btn-small" data-action="v2-install-simper-reminder" ${reminder.active&&!reminder.ownedByCurrentUser?'disabled':''}>${reminder.active?'Perbarui Jadwal Reminder':'Aktifkan Reminder Harian'}</button><button class="btn btn-outline btn-small" data-action="v2-send-simper-reminder-now">Kirim Reminder Sekarang</button><button class="btn btn-ghost btn-small danger-text" data-action="v2-remove-simper-reminder" ${reminder.active&&reminder.ownedByCurrentUser?'':'disabled'}>Nonaktifkan Reminder</button></div><p class="field-help">Email dikirim ke daftar alamat pada Script Property GTCMS_ALLOWED_EMAILS. Pengiriman manual dapat digunakan untuk menguji daftar jadwal.</p></div></div>
+  ${v2SimperPeriodFilter('simperPeriod',v)}
+  <div class="card section-card"><div class="section-head"><div><h2>Monitoring Proses SIMPER</h2><p>Filter unit mendukung LV, BUS, atau seluruh unit. Pilih pendaftar untuk mengelola jadwal dan hasil tes.</p></div><span class="pill">${fmtNumber(processRows.total)} Pendaftar</span></div><div class="section-body"><div class="v2-simper-filter-row"><div><label class="field-label" for="simperProcessSearch">Cari Pendaftar</label><input id="simperProcessSearch" class="field-control" type="search" value="${esc(v.simperSearch)}" placeholder="Nama, NIK, ID Pendaftar..."></div><div><label class="field-label" for="simperProcessUnit">Unit SIMPER</label><select id="simperProcessUnit" class="field-select">${optionsHtml([{value:'ALL',label:'All Unit'},{value:'LV',label:'LV saja'},{value:'BUS',label:'BUS saja'}],v.simperProcessUnit||'ALL')}</select></div><div><label class="field-label" for="simperProcessStatus">Status</label><select id="simperProcessStatus" class="field-select">${optionsHtml(v2StatusOptions(),v.simperStatus,'Semua Status')}</select></div></div>
+   ${tableCard(processRows.rows,[{label:'ID Pendaftar',key:'ID PENDAFTAR'},{label:'Nama',key:'NAMA'},{label:'NIK',key:'NIK'},{label:'Unit',render:r=>statusPill(r.UNIT)},{label:'Department',key:'DEPARTEMENT'},{label:'Teori 1',render:r=>`${dateLabel(r['TGL TES TEORI 1'])}<div class="cell-muted">${esc(r['HASIL TES TEORI 1']||'Belum tes')}</div>`},{label:'Praktik 1',render:r=>`${dateLabel(r['TGL TES PRAKTEK 1'])}<div class="cell-muted">${esc(r['HASIL TES PRAKTEK 1']||'Belum tes')}</div>`},{label:'Status',render:r=>statusPill(r.STATUS)},{label:'Action',render:r=>`<button class="btn btn-outline btn-small" data-action="v2-open-simper-process" data-id="${esc(r['ID PENDAFTAR'])}">Kelola</button>`}],r=>`<div class="mobile-record"><strong>${esc(r.NAMA)}</strong><div>${esc(r['ID PENDAFTAR'])} · ${esc(r.NIK)} · ${esc(r.UNIT)}</div><div>${esc(r.DEPARTEMENT)}</div><div>Teori 1: ${esc(r['HASIL TES TEORI 1']||'Belum tes')} · Praktik 1: ${esc(r['HASIL TES PRAKTEK 1']||'Belum tes')}</div>${statusPill(r.STATUS)}<button class="btn btn-outline btn-small" data-action="v2-open-simper-process" data-id="${esc(r['ID PENDAFTAR'])}">Kelola</button></div>`,'Belum ada proses SIMPER','Data pendaftaran dari Submenu Pendaftaran SIMPER akan muncul di sini.')}${pagination(processRows.total,processRows.page,processRows.pageSize,'v2-simper-process-page')}</div></div>`;
+ }else{
+  content=`<div class="card section-card"><div class="section-head"><div><h2>Master List Pemegang SIMPER ${esc(v.simperUnit)}</h2><p>Pilih satu baris untuk melihat seluruh detail. Admin dapat mengubah data pemegang dan statusnya.</p></div><span class="pill">${fmtNumber(holders.total)} Pemegang</span></div><div class="section-body"><div class="v2-simper-filter-row"><div><label class="field-label" for="holderUnit">Unit</label><select id="holderUnit" class="field-select">${optionsHtml([{value:'LV',label:'LV'},{value:'BUS',label:'BUS'}],v.simperUnit)}</select></div><div><label class="field-label" for="holderSearch">Cari Pemegang</label><input id="holderSearch" class="field-control" type="search" value="${esc(v.simperHolderSearch||'')}" placeholder="NIK, ID SIMPER, nama..."></div><div><label class="field-label" for="holderStatus">Status</label><select id="holderStatus" class="field-select">${optionsHtml([{value:'AKTIF',label:'AKTIF'},{value:'NON AKTIF',label:'NON AKTIF'}],v.simperHolderStatus||'','Semua Status')}</select></div></div>
+   ${tableCard(holders.rows,[{label:'NIK',key:'NI KARYAWAN'},{label:'ID SIMPER',key:'ID SIMPER'},{label:'NAMA',key:'NAMA'},{label:'DEPARTEMEN',key:'DEPARTEMEN'},{label:'JABATAN',key:'JABATAN'},{label:'EXP DAY SIMPOL',key:'EXP DAY SIMPOL'},{label:'EXP DAY SIMPER',key:'EXP DAY SIMPER'},{label:'STATUS',render:r=>statusPill(r.STATUS)}],r=>`<div class="mobile-record"><strong>${esc(r.NAMA)}</strong><div>${esc(r['NI KARYAWAN'])} · ${esc(r['ID SIMPER'])}</div><div>${esc(r.DEPARTEMEN)} · ${esc(r.JABATAN)}</div><div>EXP DAY SIMPOL: ${esc(r['EXP DAY SIMPOL']||'Belum ditentukan')}</div><div>EXP DAY SIMPER: ${esc(r['EXP DAY SIMPER']||'Belum ditentukan')}</div>${statusPill(r.STATUS)}<small class="v2-click-hint">Klik untuk melihat detail</small></div>`,'Belum ada pemegang SIMPER','Pemegang akan terdaftar setelah proses penutupan SIMPER selesai.',{action:'v2-edit-simper-holder',key:'ID PENDAFTAR',label:r=>'Lihat data '+String(r.NAMA||'pemegang SIMPER')})}${pagination(holders.total,holders.page,holders.pageSize,'v2-simper-holder-page')}</div></div>`;
+ }
+ v2el('pageContent').innerHTML=v2PageToolbar('Monitoring Simper LV dan BUS',PAGE_TITLES.v2_monitor_simper_lvb[1])+tabs+`<div id="v2ModuleContent">${content}</div>`;
+ if(v.simperTab==='overview'||v.simperTab==='process')v2BindSimperPeriod(renderSimperMonitoring);
+ v2el('simperProcessSearch')?.addEventListener('input',v2Debounce(async e=>{v.simperSearch=e.target.value;v.simperPage=1;await renderSimperMonitoring();},250));
+ v2el('simperProcessUnit')?.addEventListener('change',async e=>{v.simperProcessUnit=e.target.value;v.simperPage=1;await renderSimperMonitoring();});
+ v2el('simperProcessStatus')?.addEventListener('change',async e=>{v.simperStatus=e.target.value;v.simperPage=1;await renderSimperMonitoring();});
+ v2el('holderUnit')?.addEventListener('change',async e=>{v.simperUnit=e.target.value;v.simperHolderPage=1;await renderSimperMonitoring();});
+ v2el('holderSearch')?.addEventListener('input',v2Debounce(async e=>{v.simperHolderSearch=e.target.value;v.simperHolderPage=1;await renderSimperMonitoring();},250));
+ v2el('holderStatus')?.addEventListener('change',async e=>{v.simperHolderStatus=e.target.value;v.simperHolderPage=1;await renderSimperMonitoring();});
+ refreshIcons();
+}
+
+async function openSimperProcessModal(applicantId){
+  const r=appState.v2.simperProcessRows.find(x=>String(x['ID PENDAFTAR'])===String(applicantId));
+  if(!r)return toast('Data pendaftar tidak ditemukan.','error');
+  const dates=['TGL TES TEORI 1','TGL TES TEORI 2','TGL TES PRAKTEK 1','TGL TES PRAKTEK 2','TGL TES PRAKTEK 3'];
+  const results=['HASIL TES TEORI 1','HASIL TES TEORI 2','HASIL TES PRAKTEK 1','HASIL TES PRAKTEK 2','HASIL TES PRAKTEK 3'];
+  const fields=dates.map((k,i)=>v2Field(k,k,String(r[k]||'').slice(0,10),'date')).join('')+results.map(k=>v2Select(k,k,[{value:'Lulus',label:'Lulus'},{value:'Tidak Lulus',label:'Tidak Lulus'}],r[k]||'','Belum Diisi')).join('');
+  const body=`<div class="notice info"><i data-lucide="info"></i><div>Jadwal retest diisi otomatis sesuai aturan, tetapi Admin Trainer dapat mengubah tanggal. Hasil Lulus/Tidak Lulus wajib dimasukkan secara manual dan tidak ditentukan berdasarkan nilai.</div></div><div class="detail-grid"><div class="detail-item"><label>ID Pendaftar</label><span>${esc(r['ID PENDAFTAR'])}</span></div><div class="detail-item"><label>ID Mine Permit</label><span>${esc(r['ID MINE PERMIT'])}</span></div><div class="detail-item"><label>Nama / NIK</label><span>${esc(r.NAMA)} · ${esc(r.NIK)}</span></div><div class="detail-item"><label>Unit / Department</label><span>${esc(r.UNIT)} · ${esc(r.DEPARTEMENT)}</span></div></div><form id="simperProcessForm"><div class="form-section-title">Jadwal dan Hasil Tes</div><div class="form-grid">${fields}${v2Field('Nilai Tes Teori','NILAI TES TEORI',r['NILAI TES TEORI']||'','number','',false)}${v2Field('Nilai Tes Praktik','NILAI TES PRAKTEK',r['NILAI TES PRAKTEK']||'','number','',false)}${v2Field('BAST','BAST',r.BAST||'','text','Nomor / referensi BAST',false)}${String(r.UNIT)==='BUS'?v2Field('BASO','BASO',r.BASO||'','text','Nomor / referensi BASO',true):''}</div></form>`;
+  showModal('Monitoring SIMPER · '+r['ID PENDAFTAR'],body,`<button class="btn btn-outline" data-action="close-modal">Batal</button><button class="btn btn-primary" data-action="v2-save-simper-process" data-id="${esc(applicantId)}">Simpan Proses</button>`);refreshIcons();
+}
+
+async function openSimperHolderModal(applicantId){
+ const v=appState.v2,unit=v.simperUnit,row=v.simperHolderRows.find(x=>String(x['ID PENDAFTAR'])===String(applicantId));
+ if(!row)return toast('Data pemegang SIMPER tidak ditemukan.','error');
+ const isAdmin=String(appState.init?.profile?.role||'')==='Admin Trainer';
+ const departmentOptions=v2DepartmentChoices();
+ if(!departmentOptions.some(x=>x.value===String(row.DEPARTEMEN||'')))departmentOptions.unshift({value:String(row.DEPARTEMEN||''),label:String(row.DEPARTEMEN||'Department saat ini')});
+ const input=(label,name,value,type='text',disabled=false)=>`<div class="form-field"><label class="field-label" for="${name}">${label}</label><input class="field-control" id="${name}" name="${name}" type="${type}" value="${esc(value??'')}" ${disabled?'disabled':''}></div>`;
+ const select=(label,name,options,value,disabled=false)=>`<div class="form-field"><label class="field-label" for="${name}">${label}</label><select class="field-select" id="${name}" name="${name}" ${disabled?'disabled':''}>${optionsHtml(options,value)}</select></div>`;
+ const statusValue=String(row.STATUS||'AKTIF').toUpperCase();
+ const body=`<form id="simperHolderForm"><div class="notice info"><i data-lucide="info"></i><div><strong>Identitas record: ${esc(row['ID PENDAFTAR']||'')}</strong><br>NO dan ID Pendaftar adalah identitas referensi sistem. Semua field data operasional di bawah dapat diperbarui Admin. Status otomatis mengikuti MP PT.GPE; bila NIK tidak ditemukan, default AKTIF. Status yang dipilih Admin menjadi override.</div></div><div class="form-grid">
+  ${input('No.','no',row.NO,'text',true)}${input('ID Pendaftar','applicantId',row['ID PENDAFTAR'],'text',true)}
+  ${input('NIK Karyawan','nik',row['NI KARYAWAN'],'text',!isAdmin)}${input('ID SIMPER','simperId',row['ID SIMPER'],'text',!isAdmin)}
+  ${input('Nama','name',row.NAMA,'text',!isAdmin)}${select('Departemen','department',departmentOptions,row.DEPARTEMEN,!isAdmin)}
+  ${input('Jabatan','position',row.JABATAN,'text',!isAdmin)}${input('Perusahaan','company',row.PERUSAHAAN,'text',!isAdmin)}
+  ${input('Tanggal Masuk','entryDate',row['TANGGAL MASUK'],'date',!isAdmin)}${select('Jenis SIM','jenisSim',(appState.init.options.simperJenisSim||[]).map(x=>({value:x,label:x})),row['JENIS SIM']||'',!isAdmin)}
+  ${input('Type SIMPER','typeSimper',row['TYPE SIMPER'],'text',!isAdmin)}${input('EXP SIMPOL','expSimpol',row['EXP SIMPOL'],'date',!isAdmin)}
+  ${input('EXP SIMPER','expSimper',row['EXP SIMPER'],'date',!isAdmin)}${select('Status','status',[{value:'AKTIF',label:'AKTIF'},{value:'NON AKTIF',label:'NON AKTIF'}],statusValue,!isAdmin)}
+ </div><div class="v2-holder-meta-grid"><div><span>EXP DAY SIMPOL</span><strong>${esc(row['EXP DAY SIMPOL']||'Belum ditentukan')}</strong></div><div><span>EXP DAY SIMPER</span><strong>${esc(row['EXP DAY SIMPER']||'Belum ditentukan')}</strong></div><div><span>Updated At</span><strong>${esc(row['UPDATED AT']||'Belum ada riwayat perubahan')}</strong></div></div></form>${isAdmin?'':'<div class="notice warning" style="margin-top:12px">Akun Anda hanya memiliki akses lihat. Perubahan data hanya dapat disimpan oleh Admin Trainer.</div>'}`;
+ const footer=isAdmin?`<button class="btn btn-outline" data-action="v2-reset-holder-status-master" data-id="${esc(applicantId)}">Ikuti Status MP PT.GPE</button><button class="btn btn-outline" data-action="close-modal">Tutup</button><button class="btn btn-primary" data-action="v2-save-simper-holder" data-id="${esc(applicantId)}">Simpan Perubahan</button>`:`<button class="btn btn-outline" data-action="close-modal">Tutup</button>`;
+ showModal('Data Pemegang SIMPER '+unit+' · '+(row.NAMA||''),body,footer);refreshIcons();
+}
+
+
+/* ----------------------------- V2 UI actions ------------------------------ */
+async function v2SaveMentoringTarget(){
+  const form=v2el('mentoringTargetForm');if(!form)return;const fd=new FormData(form);
+  const payload={year:fd.get('year'),month:fd.get('month'),period:fd.get('period'),weekStart:fd.get('weekStart'),target:fd.get('target')};
+  const r=await apiCall('saveMentoringTarget',payload);toast(r.message);closeModal();await renderMentoring();
+}
+const GTCMS_INDUCTION_CERT_W = 1684;
+const GTCMS_INDUCTION_CERT_H = 1190;
+function v2LoadCertificateImage_(dataUri) {
+  return new Promise(resolve => {
+    if (!dataUri) return resolve(null);
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = dataUri;
+  });
+}
+function v2CanvasRoundRect_(ctx,x,y,w,h,radius){
+  const r=Math.max(0,Math.min(Number(radius)||0,w/2,h/2));
+  if(typeof ctx.roundRect==='function'){ctx.roundRect(x,y,w,h,r);return;}
+  ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();
+}
+function v2DrawContain_(ctx,img,x,y,w,h) {
+  if (!img || !img.naturalWidth || !img.naturalHeight) return false;
+  const scale=Math.min(w/img.naturalWidth,h/img.naturalHeight);
+  const dw=img.naturalWidth*scale,dh=img.naturalHeight*scale;
+  ctx.drawImage(img,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
+  return true;
+}
+function v2CertificateFitText_(ctx,text,x,y,maxWidth,startSize,minSize,family,color,weight='700') {
+  let size=startSize;
+  do { ctx.font=`${weight} ${size}px ${family}`; if(ctx.measureText(text).width<=maxWidth)break; size-=2; } while(size>=minSize);
+  ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,x,y,maxWidth);
+}
+async function v2BuildInductionCertificateCanvas_(data) {
+  const canvas=document.createElement('canvas');canvas.width=GTCMS_INDUCTION_CERT_W;canvas.height=GTCMS_INDUCTION_CERT_H;
+  const ctx=canvas.getContext('2d',{alpha:false});
+  const navy='#142E4D',blue='#2563A6',gold='#D69B32',ink='#283B50',muted='#697C90',paper='#FBFAF5',line='#D9C18D';
+  ctx.fillStyle=paper;ctx.fillRect(0,0,canvas.width,canvas.height);
+  // Double-line certificate frame and quiet corner geometry.
+  ctx.strokeStyle=navy;ctx.lineWidth=13;ctx.strokeRect(28,28,canvas.width-56,canvas.height-56);
+  ctx.strokeStyle=gold;ctx.lineWidth=3;ctx.strokeRect(52,52,canvas.width-104,canvas.height-104);
+  ctx.strokeStyle=line;ctx.lineWidth=1.5;ctx.strokeRect(72,72,canvas.width-144,canvas.height-144);
+  [[92,92,1,1],[canvas.width-92,92,-1,1],[92,canvas.height-92,1,-1],[canvas.width-92,canvas.height-92,-1,-1]].forEach(([x,y,sx,sy])=>{
+    ctx.strokeStyle=gold;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,y+sy*52);ctx.lineTo(x,y);ctx.lineTo(x+sx*52,y);ctx.stroke();
+  });
+  const assets=data.certificateAssets||{};
+  const [gpe,tc,signature]=await Promise.all([
+    v2LoadCertificateImage_(assets.gpe?.dataUri),v2LoadCertificateImage_(assets.tc?.dataUri),v2LoadCertificateImage_(assets.signature?.dataUri)
+  ]);
+  const logoY=103,logoH=112;
+  if(!v2DrawContain_(ctx,gpe,130,logoY,184,logoH)){
+    ctx.fillStyle=navy;ctx.font='900 48px Arial';ctx.textAlign='center';ctx.fillText('GPE',222,logoY+70);
+  }
+  if(!v2DrawContain_(ctx,tc,1370,logoY,184,logoH)){
+    ctx.fillStyle=navy;ctx.font='900 32px Arial';ctx.textAlign='center';ctx.fillText('TRAINING',1462,logoY+55);ctx.font='700 19px Arial';ctx.fillText('CENTER',1462,logoY+82);
+  }
+  ctx.textAlign='center';ctx.fillStyle=navy;ctx.font='800 25px Arial';ctx.fillText('PT GRAHA PRIMA ENERGY',canvas.width/2,126);
+  ctx.fillStyle=muted;ctx.font='700 17px Arial';ctx.fillText('TRAINING CENTER OPERATION',canvas.width/2,160);
+  ctx.strokeStyle=gold;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(500,196);ctx.lineTo(1184,196);ctx.stroke();
+  ctx.fillStyle=gold;ctx.beginPath();ctx.arc(canvas.width/2,196,5,0,Math.PI*2);ctx.fill();
+
+  ctx.fillStyle=blue;ctx.font='800 19px Arial';ctx.fillText('CERTIFICATE OF COMPLETION',canvas.width/2,264);
+  ctx.fillStyle=navy;ctx.font='700 76px Georgia,serif';ctx.fillText('SERTIFIKAT',canvas.width/2,356);
+  ctx.fillStyle=gold;ctx.font='800 30px Arial';ctx.fillText('INDUKSI KARYAWAN',canvas.width/2,413);
+  ctx.fillStyle=muted;ctx.font='400 22px Arial';ctx.fillText('Dengan ini diberikan kepada:',canvas.width/2,492);
+
+  const personName=String(data.name||'Nama karyawan tidak tersedia').toLocaleUpperCase('id-ID');
+  v2CertificateFitText_(ctx,personName,canvas.width/2,575,1180,56,34,'Arial',navy,'800');
+  ctx.strokeStyle=gold;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(380,624);ctx.lineTo(1304,624);ctx.stroke();
+  ctx.fillStyle=muted;ctx.font='600 21px Arial';ctx.fillText('NIK  '+String(data.nik||'NIK tidak tersedia'),canvas.width/2,669);
+  const position=String(data.position||'Jabatan tidak tersedia');
+  const department=String(data.department||'Departemen tidak tersedia');
+  v2CertificateFitText_(ctx,'JABATAN  '+position,canvas.width/2,720,1240,24,18,'Arial',ink,'700');
+  v2CertificateFitText_(ctx,'DEPARTEMEN  '+department,canvas.width/2,759,1240,20,16,'Arial',muted,'600');
+  ctx.fillStyle=muted;ctx.font='400 20px Arial';ctx.fillText('Telah mengikuti kegiatan Induksi Karyawan PT Graha Prima Energy.',canvas.width/2,821);
+
+  // Score and date are deliberately separated from the signature block.
+  ctx.fillStyle='#F1F5F9';ctx.strokeStyle='#D7E2EC';ctx.lineWidth=2;ctx.beginPath();v2CanvasRoundRect_(ctx,230,875,540,164,18);ctx.fill();ctx.stroke();
+  ctx.fillStyle=blue;ctx.font='800 17px Arial';ctx.textAlign='center';ctx.fillText('NILAI INDUKSI',500,914);
+  const scoreText=String(data.scoreDisplay||'Belum ada nilai assessment');
+  let scoreFont=scoreText.length>22?26:scoreText.length>15?32:52;
+  ctx.font=`800 ${scoreFont}px Arial`;ctx.fillStyle=navy;ctx.fillText(scoreText,500,978,480);
+  if(data.scoreNumeric){ctx.fillStyle=muted;ctx.font='600 14px Arial';ctx.fillText('Skala Penilaian 0–100',500,1015);}
+
+  ctx.fillStyle=muted;ctx.font='600 17px Arial';ctx.fillText('TANGGAL INDUKSI',920,917);
+  ctx.fillStyle=navy;ctx.font='800 25px Arial';ctx.fillText(String(data.inductionDateLabel||'Tanggal tidak tersedia'),920,968,300);
+  ctx.fillStyle=muted;ctx.font='500 15px Arial';ctx.fillText('Metode: '+String(data.inputMethod||'Tidak tercatat'),920,1008,330);
+
+  const sx=1250;
+  if(signature){
+    v2DrawContain_(ctx,signature,sx-145,830,290,135);
+  }else{
+    ctx.fillStyle='#8D6C78';ctx.font='italic 42px Georgia,serif';ctx.textAlign='center';ctx.fillText('Regen Tolanda',sx,920);
+    ctx.fillStyle='#9B4A45';ctx.font='500 12px Arial';ctx.fillText('Tanda tangan belum dapat dimuat',sx,947);
+  }
+  ctx.strokeStyle=ink;ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(1080,971);ctx.lineTo(1420,971);ctx.stroke();
+  ctx.fillStyle=navy;ctx.font='800 22px Arial';ctx.textAlign='center';ctx.fillText('Regen Tolanda',sx,1008);
+  ctx.fillStyle=muted;ctx.font='600 16px Arial';ctx.fillText('Pjs Superintendent TC-GPE',sx,1038);
+
+  ctx.fillStyle='#8492A2';ctx.font='500 13px Arial';ctx.textAlign='center';ctx.fillText('G-TCMS · GPE Training Management System',canvas.width/2,1110);
+  ctx.fillStyle=gold;ctx.fillRect(710,1130,264,3);
+  return canvas;
+}
+async function v2OpenInductionCertificate(nik,date) {
+  if(!nik||!date){toast('NIK atau tanggal induksi tidak tersedia pada record.','error');return;}
+  try{
+    const data=await apiCall('getInductionCertificatePreview',nik,date);
+    const canvas=await v2BuildInductionCertificateCanvas_(data);
+    window.GTCMS_INDUCTION_CERTIFICATE={data:data,canvas:canvas};
+    const preview=canvas.toDataURL('image/png');
+    const signatureNotice=data.certificateAssets?.signature?.available?``:`<div class="notice warning v2-certificate-asset-warning"><i data-lucide="alert-triangle"></i><span>File tanda tangan belum dapat dibaca. Pastikan file Google Drive tanda tangan dibagikan kepada akun yang menjalankan deployment G-TCMS. Nama dan jabatan penanda tangan tetap dicantumkan.</span></div>`;
+    const logoNotice=(data.certificateAssets?.gpe?.available&&data.certificateAssets?.tc?.available)?``:`<div class="notice warning v2-certificate-asset-warning"><i data-lucide="image-off"></i><span>Salah satu logo GPE atau Training Center belum dapat dimuat. Pastikan akun deployment memiliki izin baca terhadap kedua file logo di Google Drive.</span></div>`;
+    const scoreNotice=data.scoreNumeric?``:`<div class="notice info v2-certificate-score-note"><i data-lucide="info"></i><span>Record ini tidak memiliki nilai numerik. Sertifikat menampilkan keterangan “${esc(data.scoreDisplay)}” tanpa membuat nilai pengganti.</span></div>`;
+    const body=`<div class="v2-certificate-preview-toolbar"><div><strong>${esc(data.name)}</strong><span>${esc(data.nik)} · ${esc(data.inductionDateLabel)}</span></div><span class="pill success">Preview Sertifikat</span></div>${signatureNotice}${logoNotice}${scoreNotice}<div class="v2-certificate-preview-stage"><img id="v2InductionCertificatePreviewImage" src="${preview}" alt="Preview Sertifikat Induksi Karyawan" /></div><p class="v2-certificate-preview-note">Format sertifikat A4 landscape. Gunakan tombol Cetak atau Unduh PDF untuk menyimpan salinan resmi.</p>`;
+    showModal('Preview Sertifikat Induksi Karyawan',body,`<button class="btn btn-outline" data-action="close-modal">Tutup</button><button class="btn btn-outline" data-action="v2-print-induction-certificate"><i data-lucide="printer"></i> Cetak</button><button class="btn btn-primary" data-action="v2-download-induction-certificate"><i data-lucide="download"></i> Unduh PDF</button>`);
+  }catch(err){toast(err.message||String(err),'error');}
+}
+function v2ConcatPdfBytes_(parts) {
+  const encoder=new TextEncoder(),chunks=[];let total=0;
+  parts.forEach(part=>{const bytes=typeof part==='string'?encoder.encode(part):part;chunks.push(bytes);total+=bytes.length;});
+  const output=new Uint8Array(total);let offset=0;chunks.forEach(bytes=>{output.set(bytes,offset);offset+=bytes.length;});return output;
+}
+function v2CreatePdfFromCertificateCanvas_(canvas) {
+  const dataUrl=canvas.toDataURL('image/jpeg',0.96),binary=atob(dataUrl.split(',')[1]),jpeg=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)jpeg[i]=binary.charCodeAt(i);
+  const pageW=841.89,pageH=595.28,content=`q\n${pageW} 0 0 ${pageH} 0 0 cm\n/Im0 Do\nQ\n`;
+  const parts=[],offsets=[0];let length=0;
+  const push=part=>{const bytes=typeof part==='string'?new TextEncoder().encode(part):part;parts.push(bytes);length+=bytes.length;};
+  push('%PDF-1.4\n%GTCMS-Certificate\n');
+  const objects=[
+    '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+    '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+    `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`
+  ];
+  objects.forEach(obj=>{offsets.push(length);push(obj);});
+  offsets.push(length);
+  push(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+  push(jpeg);push('\nendstream\nendobj\n');
+  offsets.push(length);push(`5 0 obj\n<< /Length ${new TextEncoder().encode(content).length} >>\nstream\n${content}endstream\nendobj\n`);
+  const xrefOffset=length;
+  let xref='xref\n0 6\n0000000000 65535 f \n';
+  for(let i=1;i<=5;i++)xref+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+  push(xref+`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
+  return new Blob([v2ConcatPdfBytes_(parts)],{type:'application/pdf'});
+}
+function v2InductionCertificateFilename_() {
+  const data=window.GTCMS_INDUCTION_CERTIFICATE?.data||{};
+  const safe=String(data.name||'Karyawan').replace(/[^A-Za-z0-9_-]+/g,'_').replace(/^_+|_+$/g,'');
+  return `Sertifikat_Induksi_${safe||'Karyawan'}_${String(data.nik||'').replace(/[^A-Za-z0-9.-]/g,'')}.pdf`;
+}
+function v2DownloadInductionCertificate_() {
+  const item=window.GTCMS_INDUCTION_CERTIFICATE;if(!item?.canvas)return toast('Preview sertifikat belum tersedia.','error');
+  try{
+    const blob=v2CreatePdfFromCertificateCanvas_(item.canvas),url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download=v2InductionCertificateFilename_();document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+    toast('PDF sertifikat berhasil dibuat.','success');
+  }catch(err){toast('PDF tidak dapat dibuat: '+(err.message||String(err)),'error');}
+}
+function v2PrintInductionCertificate_() {
+  const item=window.GTCMS_INDUCTION_CERTIFICATE;if(!item?.canvas)return toast('Preview sertifikat belum tersedia.','error');
+  const win=window.open('','_blank');if(!win)return toast('Izinkan pop-up browser untuk mencetak sertifikat.','warning');
+  const image=item.canvas.toDataURL('image/png');
+  win.document.open();win.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${esc(v2InductionCertificateFilename_().replace(/\.pdf$/i,''))}</title><style>@page{size:A4 landscape;margin:0}html,body{margin:0;padding:0;width:100%;height:100%;background:#fff}img{display:block;width:100%;height:100%;object-fit:contain} @media print{html,body{width:297mm;height:210mm}img{width:297mm;height:210mm}}</style></head><body><img src="${image}" alt="Sertifikat Induksi"><script>window.onload=function(){setTimeout(function(){window.focus();window.print();},350);};<\/script></body></html>`);win.document.close();
+}
+
+async function v2HandleAction(button){
+  const a=button.dataset.action,v=appState.v2;
+  if(a==='v2-permission-tab'){v.permissionsTab=button.dataset.tab;await renderUserPermissions();return true;}
+  if(a==='v2-add-user-account'){openUserAccountModal('');return true;}
+  if(a==='v2-edit-user-account'){openUserAccountModal(button.dataset.userId);return true;}
+  if(a==='v2-save-role-permissions'){
+    const role=v.permissionRole||'Supervisor Trainer',map={};
+    document.querySelectorAll('[data-permission-module]').forEach(el=>{const id=el.dataset.permissionModule;map[id]=map[id]||{id:id};map[id][el.dataset.permissionAction]=el.checked;});
+    const rows=Object.values(map).map(x=>{if(!x.view){x.create=false;x.edit=false;x.delete=false;x.configure=false;}return x;});
+    const result=await apiCall('saveRolePermissions',role,rows);toast(result.message);invalidateApiResponseCache_();await renderUserPermissions();return true;
+  }
+  if(a==='v2-save-user-account'){
+    const form=v2el('userAccountForm');if(!form.reportValidity())return true;const fd=new FormData(form);
+    const payload={userId:button.dataset.userId||'',username:fd.get('username'),nik:fd.get('nik'),section:fd.get('section'),position:fd.get('position'),role:fd.get('role'),jobsite:fd.get('jobsite'),active:fd.get('active')==='on',resetPassword:fd.get('resetPassword')==='on'};
+    const result=await apiCall('saveUserAccount',payload);toast(result.message);closeModal();invalidateApiResponseCache_();await renderUserPermissions();return true;
+  }
+  if(a==='v2-open-induction-certificate'){await v2OpenInductionCertificate(button.dataset.nik,button.dataset.date);return true;}
+  if(a==='v2-download-induction-certificate'){v2DownloadInductionCertificate_();return true;}
+  if(a==='v2-print-induction-certificate'){v2PrintInductionCertificate_();return true;}
+  if(a==='v2-mentoring-tab'){v.mentoringTab=button.dataset.tab;await renderMentoring();return true;}
+  if(a==='v2-view-mentoring'){await openMentoringDetail(button.dataset.nik);return true;}
+  if(a==='v2-open-target-settings'){await openMentoringTargetSettings();return true;}
+  if(a==='v2-save-mentoring-target'){await v2SaveMentoringTarget();return true;}
+  if(a==='v2-mentoring-page'){v.mentoringPage=Number(button.dataset.page);await renderMentoring();return true;}
+  if(a==='v2-mentoring-select-week'){v.mentoringWeekStart=button.dataset.weekStart;v.mentoringMode='weekly';await renderMentoring();return true;}
+  if(a==='v2-mentoring-copy-selected'){const selected=(v.mentoringSelectedNiks||[]).map(n=>{const r=(v.mentoringSelectedData||{})[n];return r?{no:r.no,nik:r.nik,name:r.name,position:r.position,phone:r.phone}:null;}).filter(Boolean);await v2CopyRows(selected);return true;}
+  if(a==='v2-mentoring-clear-selected'){v.mentoringSelectedNiks=[];v.mentoringSelectedData={};await renderMentoring();return true;}
+  if(a==='v2-mentoring-reset-filters'){v.mentoringFilters={};v.mentoringSearch='';v.mentoringSortBy='name';v.mentoringSortDir='asc';v.mentoringPage=1;v.mentoringSelectedNiks=[];v.mentoringSelectedData={};await renderMentoring();return true;}
+  if(a==='v2-mentoring-sort'){const key=button.dataset.sortBy;if(v.mentoringSortBy===key)v.mentoringSortDir=v.mentoringSortDir==='asc'?'desc':'asc';else{v.mentoringSortBy=key;v.mentoringSortDir='asc';}v.mentoringPage=1;await renderMentoring();return true;}
+  if(a==='v2-induction-tab'){v.inductionTab=button.dataset.tab;await renderInduction();return true;}
+  if(a==='v2-simulator-tab'){v.simulatorTab=button.dataset.tab;await renderSimulator();return true;}
+  if(a==='v2-induction-page'){v.inductionPage=Number(button.dataset.page);await renderInduction();return true;}
+  if(a==='v2-induction-reset-filters'){v.inductionFilters={};v.inductionSearch='';v.inductionPage=1;await renderInduction();return true;}
+  if(a==='v2-simulator-page'){v.simulatorPage=Number(button.dataset.page);await renderSimulator();return true;}
+  if(a==='v2-simulator-reset-filters'){v.simulatorFilters={};v.simulatorSearch='';v.simulatorPage=1;await renderSimulator();return true;}
+  if(a==='v2-entry-pick'){await v2SelectEntry(button.dataset.type,Number(button.dataset.index),button.dataset.nik);return true;}
+  if(a==='v2-entry-clear'){const type=button.dataset.type,index=Number(button.dataset.index);v[type+'Entries'][index]={};v2RenderInputTab(type);return true;}
+  if(a==='v2-generate-link'){
+    const type=button.dataset.type;if(!confirm('Generate link baru akan menonaktifkan seluruh tautan lama untuk modul ini. Lanjutkan?'))return true;
+    const r=await apiCall('generateSelfAttendanceLink',type);toast(r.message||'Tautan baru berhasil dibuat.');if(type==='INDUKSI')await renderInduction();else await renderSimulator();return true;
+  }
+  if(a==='v2-copy-link'){const type=button.dataset.type,url=v2el(type.toLowerCase()+'LinkUrl')?.value||'';if(url)await v2CopyText(url);else toast('Tautan belum tersedia.','error');return true;}
+  if(a==='v2-download-qr'){v2DownloadQr(button.dataset.type,button.dataset.format||'png');return true;}
+  if(a==='v2-revoke-link'){const type=button.dataset.type;if(!confirm('Nonaktifkan tautan Self Absensi ini?'))return true;const r=await apiCall('revokeSelfAttendanceLink',type);toast(r.message);if(type==='INDUKSI')await renderInduction();else await renderSimulator();return true;}
+  if(a==='v2-simper-tab'){v.simperTab=button.dataset.tab;await renderSimperMonitoring();return true;}
+  if(a==='v2-install-simper-reminder'){const r=await apiCall('installSimperReminderTrigger');toast(r.message);await renderSimperMonitoring();return true;}
+  if(a==='v2-remove-simper-reminder'){if(!confirm('Nonaktifkan pengiriman reminder SIMPER otomatis?'))return true;const r=await apiCall('removeSimperReminderTrigger');toast(r.message);await renderSimperMonitoring();return true;}
+  if(a==='v2-send-simper-reminder-now'){const r=await apiCall('sendSimperReminderNow');toast(r.message,r.sent?'success':'warning');await renderSimperMonitoring();return true;}
+  if(a==='v2-simper-registration-page'){v.simperRegPage=Number(button.dataset.page);await renderSimperRegistration();return true;}
+  if(a==='v2-simper-reg-reset'){v.simperRegFilters={};v.simperRegSearch='';v.simperRegPage=1;await renderSimperRegistration();return true;}
+  if(a==='v2-simper-process-page'){v.simperPage=Number(button.dataset.page);await renderSimperMonitoring();return true;}
+  if(a==='v2-simper-holder-page'){v.simperHolderPage=Number(button.dataset.page);await renderSimperMonitoring();return true;}
+  if(a==='v2-pick-simper-employee'){const r=v.simperEmployeeOptions?.[Number(button.dataset.index)];if(r){v2PickSimperEmployee(Number(button.dataset.index));}return true;}
+  if(a==='v2-clear-simper-employee'){v.simperSelectedEmployee=null;v2el('simperSelectedNik').value='';v2el('simperEmployeeSearch').value='';v2el('name').value='';v2el('position').value='';v2el('department').value='';v2el('permitPart1').value='';v2el('permitPart2').value='';v2el('permitPart1').disabled=true;v2el('permitPart2').disabled=true;v2el('minePermit').value='';v2el('simperSelectedEmployee').classList.add('hidden');v2el('simperEmployeeSuggestions').classList.add('hidden');return true;}
+  if(a==='v2-open-simper-process'){v.simperProcessReturnTo=appState.page;await openSimperProcessModal(button.dataset.id);return true;}
+  if(a==='v2-save-simper-process'){
+    const fd=new FormData(v2el('simperProcessForm')),payload={};fd.forEach((value,key)=>payload[key]=value);
+    const r=await apiCall('updateSimperProcess',button.dataset.id,payload);toast(r.message);closeModal();if(v.simperProcessReturnTo==='v2_simper_lvb')await renderSimperRegistration();else await renderSimperMonitoring();return true;
+  }
+  if(a==='v2-edit-simper-holder'){await openSimperHolderModal(button.dataset.id);return true;}
+  if(a==='v2-save-simper-holder'){
+    const fd=new FormData(v2el('simperHolderForm')),payload={nik:fd.get('nik'),simperId:fd.get('simperId'),name:fd.get('name'),department:fd.get('department'),position:fd.get('position'),company:fd.get('company'),entryDate:fd.get('entryDate'),jenisSim:fd.get('jenisSim'),typeSimper:fd.get('typeSimper'),expSimpol:fd.get('expSimpol'),expSimper:fd.get('expSimper'),status:fd.get('status')};
+    const r=await apiCall('updateSimperHolder',v.simperUnit,button.dataset.id,payload);toast(r.message);closeModal();invalidateApiResponseCache_();await renderSimperMonitoring();return true;
+  }
+  if(a==='v2-reset-holder-status-master'||a==='v2-reset-lv-status'){if(!confirm('Kembalikan status pemegang SIMPER agar mengikuti Master Data MP PT.GPE? Jika NIK tidak ditemukan, status menjadi AKTIF.'))return true;const r=await apiCall('resetSimperHolderStatusToMaster',v.simperUnit,button.dataset.id);toast(r.message);closeModal();invalidateApiResponseCache_();await renderSimperMonitoring();return true;}
+  if(a==='v2-save-quota-max'){const dept=button.dataset.department,container=button.closest('tr')||button.closest('.mobile-record')||button.parentElement,inp=container?.querySelector(`[data-ratio-max="${CSS.escape(dept)}"]`);if(!inp)return true;const r=await apiCall('saveSimperRatioMaxMp',dept,inp.value);toast(r.message);invalidateApiResponseCache_();await renderSimperMonitoring();return true;}
+  if(a==='v2-save-ratio'){const dept=button.dataset.department,container=button.closest('tr')||button.closest('.mobile-record')||button.parentElement,inp=container?.querySelector(`[data-ratio-unit="${CSS.escape(dept)}"]`);if(!inp)return true;const r=await apiCall('saveSimperRatioUnit',dept,inp.value);toast(r.message);await renderSimperMonitoring();return true;}
+  return false;
+}
+
+document.addEventListener('change',event=>{const cb=event.target.closest('[data-mentoring-select]');if(!cb)return;const v=appState.v2,nik=cb.dataset.mentoringSelect,set=new Set(v.mentoringSelectedNiks||[]);if(cb.checked){set.add(nik);const row=(v.mentoringCurrentRows||[]).find(x=>x.nik===nik);if(row){v.mentoringSelectedData=v.mentoringSelectedData||{};v.mentoringSelectedData[nik]=row;}}else{set.delete(nik);if(v.mentoringSelectedData)delete v.mentoringSelectedData[nik];}v.mentoringSelectedNiks=Array.from(set);const count=v2el('mentoringSelectedCount');if(count)count.textContent=v.mentoringSelectedNiks.length+' dipilih';});
+document.addEventListener('change',event=>{if(event.target.id!=='mentoringSelectPage')return;const checked=event.target.checked,inputs=[...document.querySelectorAll('[data-mentoring-select]')],set=new Set(appState.v2.mentoringSelectedNiks||[]);inputs.forEach(x=>{x.checked=checked;if(checked){set.add(x.dataset.mentoringSelect);const row=(appState.v2.mentoringCurrentRows||[]).find(r=>r.nik===x.dataset.mentoringSelect);if(row){appState.v2.mentoringSelectedData=appState.v2.mentoringSelectedData||{};appState.v2.mentoringSelectedData[row.nik]=row;}}else{set.delete(x.dataset.mentoringSelect);if(appState.v2.mentoringSelectedData)delete appState.v2.mentoringSelectedData[x.dataset.mentoringSelect];}});appState.v2.mentoringSelectedNiks=Array.from(set);const count=v2el('mentoringSelectedCount');if(count)count.textContent=appState.v2.mentoringSelectedNiks.length+' dipilih';});
+document.addEventListener('click',async event=>{
+  if(event.target.closest('[data-mentoring-select]')){event.stopPropagation();return;}
+  const btn=event.target.closest('[data-action^="v2-"]');if(!btn)return;
+  try{await v2HandleAction(btn);}catch(err){toast(err.message||String(err),'error');}
+});
+document.addEventListener('keydown',async event=>{
+  if(event.key!=='Enter'&&event.key!==' ')return;
+  const row=event.target.closest('tr[data-row-keyboard="true"][data-action^="v2-"]');
+  if(!row||event.target.closest('button,input,select,a'))return;
+  event.preventDefault();
+  try{await v2HandleAction(row);}catch(err){toast(err.message||String(err),'error');}
+});
+
+
+
+</script>
