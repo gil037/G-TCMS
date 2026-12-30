@@ -662,9 +662,16 @@ function v2SelfAbsenceShortBaseUrl_() {
   return configured.replace(/\/+$/,'');
 }
 
+function v2ConfiguredFrontendUrl_() {
+  const value=String(PropertiesService.getScriptProperties().getProperty(GTCMS.FRONTEND_URL_PROPERTY)||'').trim();
+  return value?gtcmsFrontendUrl_():'';
+}
+
 function v2BuildSelfAttendanceUrl_(type,shortCode) {
   const customBase=v2SelfAbsenceShortBaseUrl_();
   if(customBase) return customBase+'/'+encodeURIComponent(shortCode);
+  const frontendBase=v2ConfiguredFrontendUrl_();
+  if(frontendBase) return frontendBase+'/self.html?self='+(String(type||'').toUpperCase()==='INDUKSI'?'induksi':'simulator')+'&r='+encodeURIComponent(shortCode);
   return v2SelfAbsenceWebAppUrl_()+'?r='+encodeURIComponent(shortCode);
 }
 
@@ -690,6 +697,11 @@ function resolveSelfAttendanceShortCode_(shortCode) {
   return {type:type.toLowerCase(),token:token};
 }
 
+/** Public short-link resolver used by the static GitHub Pages Self Absensi page. */
+function resolveSelfAttendanceRoute(shortCode) {
+  return resolveSelfAttendanceShortCode_(shortCode);
+}
+
 function v2ValidateSelfToken_(token,type) {
   const t=String(type||'').toUpperCase();
   if(!GTCMS.SELF_LINK_TYPES.includes(t)||!token) throw new Error('Tautan Self Absensi tidak valid.');
@@ -702,7 +714,7 @@ function v2ValidateSelfToken_(token,type) {
 function generateSelfAttendanceLink(type) {
   assertAuthorizedUser_();
   const t=String(type||'').toUpperCase(); if(!GTCMS.SELF_LINK_TYPES.includes(t)) throw new Error('Jenis Self Absensi tidak valid.');
-  v2SelfAbsenceWebAppUrl_(); // validasi deployment sebelum token/link lama diubah
+  if(!v2ConfiguredFrontendUrl_()) v2SelfAbsenceWebAppUrl_(); // link lama tetap mendukung deployment Self Absensi khusus
   v2SelfAbsenceShortBaseUrl_(); // validasi domain custom bila digunakan
   return withScriptLock_(()=>{
     const tab=GTCMS.V2_TABS.SELF_LINKS, info=getHeaderMap_(tab), sheet=info.sheet, now=nowIso_();
@@ -739,20 +751,21 @@ function getSelfAttendanceLinks() {
   const props=PropertiesService.getScriptProperties();
   const separateDeploymentConfigured=!!String(props.getProperty(GTCMS.SELF_ABSENCE_WEBAPP_URL_PROPERTY)||'').trim();
   const shortDomainConfigured=!!String(props.getProperty(GTCMS.SELF_ABSENCE_SHORT_BASE_URL_PROPERTY)||'').trim();
-  const baseUrl=separateDeploymentConfigured?v2SelfAbsenceWebAppUrl_():'';
+  const frontendBase=v2ConfiguredFrontendUrl_();
+  const baseUrl=frontendBase||(separateDeploymentConfigured?v2SelfAbsenceWebAppUrl_():'');
   const shortBase=v2SelfAbsenceShortBaseUrl_();
   return GTCMS.SELF_LINK_TYPES.map(type=>{
     const token=props.getProperty(v2SelfTokenProperty_(type));
-    if(!token)return {type:type,active:false,url:'',separateDeploymentConfigured:separateDeploymentConfigured,shortDomainConfigured:shortDomainConfigured};
+    if(!token)return {type:type,active:false,url:'',separateDeploymentConfigured:separateDeploymentConfigured,frontendConfigured:!!frontendBase,shortDomainConfigured:shortDomainConfigured};
     const hash=v2HashToken_(token);
     const row=readObjects_(GTCMS.V2_TABS.SELF_LINKS).find(r=>String(v2Pick_(r,['TYPE'])).toUpperCase()===type&&String(v2Pick_(r,['TOKEN HASH']))===hash&&String(v2Pick_(r,['ACTIVE'])).toLowerCase()==='true');
     let url='';
     if(row) {
       const code=String(v2Pick_(row,['SHORT CODE'])||'');
-      if(code) url=shortBase?shortBase+'/'+encodeURIComponent(code):(baseUrl?baseUrl+'?r='+encodeURIComponent(code):'');
-      else if(baseUrl) url=baseUrl+'?self='+(type==='INDUKSI'?'induksi':'simulator')+'&token='+encodeURIComponent(token); // link lama tetap didukung
+      if(code) url=shortBase?shortBase+'/'+encodeURIComponent(code):(frontendBase?v2BuildSelfAttendanceUrl_(type,code):(baseUrl?baseUrl+'?r='+encodeURIComponent(code):''));
+      else if(baseUrl) url=frontendBase?baseUrl+'/self.html?self='+(type==='INDUKSI'?'induksi':'simulator')+'&token='+encodeURIComponent(token):baseUrl+'?self='+(type==='INDUKSI'?'induksi':'simulator')+'&token='+encodeURIComponent(token); // link lama tetap didukung
     }
-    return {type:type,active:!!row,url:url,shortCode:row?v2Pick_(row,['SHORT CODE']):'',createdAt:row?v2Pick_(row,['CREATED AT']):'',separateDeploymentConfigured:separateDeploymentConfigured,shortDomainConfigured:shortDomainConfigured};
+    return {type:type,active:!!row,url:url,shortCode:row?v2Pick_(row,['SHORT CODE']):'',createdAt:row?v2Pick_(row,['CREATED AT']):'',separateDeploymentConfigured:separateDeploymentConfigured,frontendConfigured:!!frontendBase,shortDomainConfigured:shortDomainConfigured};
   });
 }
 

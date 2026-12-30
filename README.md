@@ -30,14 +30,15 @@ Versi 2.0 merupakan pengembangan lanjutan dari sistem sebelumnya dengan peningka
 
 | Teknologi | Fungsi |
 |---|---|
-| Google Apps Script | Backend dan aplikasi web |
+| Google Apps Script | Backend API, autentikasi, dan integrasi Google |
+| GitHub Pages | Hosting frontend statis |
 | Google Sheets | Database dan penyimpanan data |
 | Google Drive | Penyimpanan dokumen dan sertifikat |
 | HTML5 | Struktur antarmuka |
 | CSS3 | Styling dan responsive layout |
 | JavaScript | Logika frontend dan interaksi |
 | IndexedDB | Cache aset aplikasi pada browser |
-| Google Apps Script Web App | Deployment dan akses aplikasi |
+| Google Apps Script Web App | Backend API dan akses Google Sheets/Drive |
 
 ## 4. Modul dan Fitur Utama
 
@@ -118,7 +119,7 @@ Akses fitur dapat disesuaikan dengan tanggung jawab masing-masing pengguna, sehi
 
 ## 6. Arsitektur Sistem
 
-G-TCMS menggunakan pendekatan Google Apps Script Web Application.
+G-TCMS menggunakan GitHub Pages untuk frontend dan Google Apps Script Web App untuk backend.
 
 Alur komunikasi sistem:
 
@@ -126,7 +127,7 @@ Alur komunikasi sistem:
              USER
                |
                v
-        G-TCMS WEB APP
+        GITHUB PAGES
                |
                v
        AUTHENTICATION
@@ -138,7 +139,7 @@ Alur komunikasi sistem:
        APPLICATION UI
                |
                v
-        APPS SCRIPT
+       APPS SCRIPT API
           BACKEND
                |
        +-------+-------+
@@ -161,8 +162,9 @@ Beberapa file utama:
 |---|---|
 | Api.gs | Backend API |
 | ApiV2.gs | Pengembangan API versi 2 |
-| App.html | Antarmuka aplikasi |
-| AppV2.html | Pengembangan antarmuka versi 2 |
+| Index.html, App.html, AppV2.html | Source antarmuka; dirakit menjadi `docs/index.html` |
+| docs/assets/api-bridge.js | Transport frontend ke backend Apps Script |
+| scripts/build_pages.mjs | Merakit halaman statis untuk GitHub Pages |
 | Auth.gs | Autentikasi pengguna |
 | Config.gs | Konfigurasi sistem |
 | Styles.html | Styling dan tampilan aplikasi |
@@ -210,6 +212,19 @@ Sebelum menjalankan aplikasi, pastikan tersedia:
 5. Pilih **New version**.
 6. Klik **Deploy**.
 7. Buka URL Web App untuk mengakses aplikasi.
+
+### Langkah 5 — Hosting Frontend di GitHub Pages
+
+1. Jalankan `node scripts/build_pages.mjs` dari folder repository untuk merakit `docs/index.html` dan `docs/self.html` dari source aplikasi.
+2. Pada GitHub repository, buka **Settings → Pages** dan pilih branch `main` dengan folder `/docs` sebagai sumber publikasi.
+3. Setelah Web App Apps Script di-deploy, isi `window.GTCMS_API_ENDPOINT` di `docs/config.js` menggunakan URL Web App yang berakhiran `/exec`.
+4. Isi Script Property Apps Script `GTCMS_FRONTEND_URL` dengan URL dasar GitHub Pages, misalnya `https://gil037.github.io/G-TCMS/`.
+5. Buat deployment Web App baru atau edit deployment yang digunakan. Pilih **Execute as: Me** dan **Who has access: Anyone** (termasuk pengguna anonim). Login aplikasi G-TCMS dan dispatcher API tetap memvalidasi sesi dan izin peran.
+6. Deploy versi terbaru Apps Script, lalu akses frontend melalui URL GitHub Pages.
+
+Frontend mengirim request melalui form tersembunyi dan menerima hasil dari iframe Apps Script; transport ini tidak membutuhkan CORS. API aplikasi yang memerlukan login tetap melewati `dispatchApi()` dan allowlist autentikasi yang sudah ada. Self Absensi dan Assessment Induksi juga dirakit sebagai halaman statis; link singkat baru akan menggunakan URL GitHub Pages setelah `GTCMS_FRONTEND_URL` dikonfigurasi.
+
+Setiap kali file HTML source berubah, jalankan ulang build agar hasil di folder `docs` ikut diperbarui. Jangan mengisi URL endpoint pada file source Apps Script; URL publik tersebut hanya disimpan pada `docs/config.js`.
 
 ## 9. Pembaruan Sistem
 

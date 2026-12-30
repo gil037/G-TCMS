@@ -17,6 +17,7 @@ const GTCMS = Object.freeze({
   INDUCTION_CERT_SIGNATURE_FILE_ID: '10dd2GzsNePf4yIxwp-RmETI40Ttgv2ZQ', // Tanda tangan Pjs Superintendent TC-GPE, Regen Tolanda
   SELF_ABSENCE_WEBAPP_URL_PROPERTY: 'GTCMS_SELF_ABSENCE_WEBAPP_URL', // URL deployment khusus Execute as: Me untuk Self Absensi
   SELF_ABSENCE_SHORT_BASE_URL_PROPERTY: 'GTCMS_SELF_ABSENCE_SHORT_BASE_URL', // Opsional: domain pendek yang diarahkan ke Cloudflare Worker
+  FRONTEND_URL_PROPERTY: 'GTCMS_FRONTEND_URL', // URL dasar GitHub Pages, contoh https://gil037.github.io/G-TCMS/
   INDUCTION_PASSING_SCORE_PROPERTY: 'GTCMS_INDUCTION_PASSING_SCORE', // Opsional; kosong = assessment selesai tanpa status lulus/gagal
   INDUCTION_POSITION_MAPPING_MIGRATION_PROPERTY: 'GTCMS_INDUCTION_POSITION_MAPPING_MIGRATION',
   SIMPER_REMINDER_LAST_SENT_PROPERTY: 'GTCMS_SIMPER_REMINDER_LAST_SENT',
